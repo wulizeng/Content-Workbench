@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>商品候选池</title>
+<link rel="stylesheet" href="../../css/style.css">
+<style>
+  :root { --ink:#0f172a; --cp-accent:#5b6cf5; }
+  .data-table thead th, .data-table tbody td { text-align:center; white-space:nowrap; }
+  .sku-no { font-family:"SF Mono","Menlo",monospace; font-size:12px; color:var(--primary); font-weight:600; }
+  .num-hi { color:var(--danger-hover); font-weight:700; }
+
+  /* ===== 数据周期条 ===== */
+  .pool-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    background:var(--bg-white); border:1px solid var(--border); border-left:3px solid var(--cp-accent);
+    border-radius:10px; padding:11px 16px; margin-bottom:12px; }
+  .ph-refresh { font-size:12px; color:var(--text-secondary); }
+  .ph-refresh code { font-family:"SF Mono","Menlo",monospace; font-size:11.5px; color:var(--primary-700);
+    background:var(--primary-50); padding:2px 8px; border-radius:6px; border:1px solid var(--primary-100); }
+
+  /* ===== 时间列 ===== */
+  .time-cell { font-variant-numeric:tabular-nums; color:var(--text-secondary); font-size:12px; white-space:nowrap; }
+  .tb-note { font-size:12px; color:var(--text-tertiary); margin-left:auto; }
+</style>
+</head>
+<body>
+<div class="page-container">
+  <div id="toastContainer" class="toast-container"></div>
+  <script>
+    if (window.parent) { window.parent.postMessage({type:'breadcrumb', text:'售后挽单 <span>/</span> 商品候选池'}, '*'); }
+  </script>
+
+  <div class="page-title">商品候选池</div>
+
+  <div class="pool-head">
+    <span class="ph-refresh">数据周期 <code id="phWeek"></code>　样本 <code id="phCnt"></code>　生成时间 <code id="phGen"></code></span>
+  </div>
+
+  <!-- 查询区 -->
+  <div class="search-area">
+    <div class="search-row">
+      <div class="search-item">
+        <label>款号：</label>
+        <input type="text" id="fSku" placeholder="款号/货号">
+      </div>
+      <div class="search-item">
+        <label>店铺：</label>
+        <select id="fShop"></select>
+      </div>
+      <div class="search-item">
+        <label>品牌：</label>
+        <select id="fBrand"></select>
+      </div>
+      <div class="search-item">
+        <label>候选资格：</label>
+        <select id="fCand">
+          <option value="">全部</option>
+          <option value="CAND">具备候选资格</option>
+          <option value="NOT">不具备候选资格</option>
+        </select>
+      </div>
+      <div class="search-item search-btns">
+        <button class="btn btn-primary" onclick="doSearch()">查询</button>
+        <button class="btn" onclick="resetSearch()">重置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 表格 -->
+  <div class="table-area">
+    <div class="table-toolbar">
+      <button class="btn" onclick="exportCsv()">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        导出
+      </button>
+      <span class="tb-note" id="tbNote"></span>
+    </div>
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>序号</th><th>款号</th><th>品牌</th><th>中类</th>
+            <th>销售件数</th><th>退货件数</th><th>退货率</th><th>毛利率</th><th>创建时间</th><th>更新时间</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="app-empty-state" id="emptyState" style="display:none;">没有符合条件的商品</div>
+  </div>
+</div>
+
+<script src="../../js/wd/retention-data.js?v=20261120e"></script>
+<script>
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML;
+}
+function toast(msg, type) {
+  var box = document.getElementById('toastContainer');
+  var el = document.createElement('div');
+  el.className = 'toast' + (type && type !== 'success' ? ' ' + type : '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(function () { el.remove(); }, 2600);
+}
+function rows() { return WD.SKU_LABELS; }
+
+/* ===== 筛选状态 ===== */
+var query = { sku: '', shop: '', brand: '', cand: '' };
+function filtered() {
+  return rows().filter(function (r) {
+    if (query.sku && r.sku.toLowerCase().indexOf(query.sku.trim().toLowerCase()) < 0) return false;
+    if (query.shop && r.shopCode !== query.shop) return false;
+    if (query.brand && r.brand !== query.brand) return false;
+    if (query.cand && r.cand !== query.cand) return false;
+    return true;
+  });
+}
+function fillSelects() {
+  var shopSel = document.getElementById('fShop');
+  shopSel.innerHTML = '<option value="">全部</option>' + WD.TAG_SHOPS.map(function (s) {
+    return '<option value="' + esc(s.code) + '">' + esc(s.name) + '</option>';
+  }).join('');
+  var brandSel = document.getElementById('fBrand');
+  var brands = [];
+  rows().forEach(function (r) { if (brands.indexOf(r.brand) < 0) brands.push(r.brand); });
+  brandSel.innerHTML = '<option value="">全部</option>' + brands.map(function (b) {
+    return '<option value="' + esc(b) + '">' + esc(b) + '</option>';
+  }).join('');
+}
+function doSearch() {
+  query = {
+    sku: document.getElementById('fSku').value,
+    shop: document.getElementById('fShop').value,
+    brand: document.getElementById('fBrand').value,
+    cand: document.getElementById('fCand').value
+  };
+  render();
+}
+function resetSearch() {
+  document.getElementById('fSku').value = '';
+  document.getElementById('fShop').value = '';
+  document.getElementById('fBrand').value = '';
+  document.getElementById('fCand').value = '';
+  query = { sku: '', shop: '', brand: '', cand: '' };
+  render();
+}
+
+/* ===== 渲染 ===== */
+function renderTable() {
+  var list = filtered();
+  var tb = document.getElementById('tbody');
+  tb.innerHTML = list.map(function (r, i) {
+    return '<tr>'
+      + '<td>' + (i + 1) + '</td>'
+      + '<td><span class="sku-no">' + esc(r.sku) + '</span></td>'
+      + '<td>' + esc(r.brand) + '</td>'
+      + '<td>' + esc(r.mid) + '</td>'
+      + '<td>' + r.ship.toLocaleString('zh-CN') + '</td>'
+      + '<td>' + r.retApply.toLocaleString('zh-CN') + '</td>'
+      + '<td class="' + (r.retRate >= 0.12 ? 'num-hi' : '') + '">' + (r.retRate * 100).toFixed(1) + '%</td>'
+      + '<td>' + (r.margin ? r.margin.toFixed(1) + '%' : '') + '</td>'
+      + '<td><span class="time-cell">' + esc(r.createdAt || '') + '</span></td>'
+      + '<td><span class="time-cell">' + esc(r.updatedAt || '') + '</span></td>'
+      + '</tr>';
+  }).join('');
+  document.getElementById('emptyState').style.display = list.length ? 'none' : '';
+  document.querySelector('.table-scroll').style.display = list.length ? '' : 'none';
+  document.getElementById('tbNote').textContent = '共 ' + list.length + ' 款';
+}
+function renderHead() {
+  document.getElementById('phWeek').textContent = WD.WEEK;
+  document.getElementById('phCnt').textContent = rows().length + ' 款';
+  document.getElementById('phGen').textContent = WD.OVERVIEW.generatedAt || '';
+}
+function render() { renderTable(); }
+
+/* ===== 导出 ===== */
+function exportCsv() {
+  var list = filtered();
+  if (!list.length) { toast('当前筛选无数据可导出', 'warning'); return; }
+  var head = ['款号', '品牌', '中类', '销售件数', '退货件数', '退货率', '毛利率', '创建时间', '更新时间'];
+  var lines = [head.join(',')];
+  list.forEach(function (r) {
+    var cells = [r.sku, r.brand, r.mid, r.ship, r.retApply,
+      (r.retRate * 100).toFixed(1) + '%', r.margin ? r.margin.toFixed(1) + '%' : '',
+      r.createdAt || '', r.updatedAt || ''];
+    lines.push(cells.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','));
+  });
+  var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '商品候选池_' + WD.WEEK + '.csv';
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  toast('已导出 ' + list.length + ' 款商品', 'success');
+}
+
+fillSelects();
+renderHead();
+render();
+window.addEventListener('storage', function (e) {
+  if (!e.key || e.key.indexOf('wd_') === 0) { renderHead(); render(); }
+});
+</script>
+</body>
+</html>

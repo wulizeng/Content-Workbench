@@ -131,7 +131,7 @@
           新增
         </button>
         <button class="btn" onclick="regenPlans()">按商品池重新生成</button>
-        <span class="tb-note">方案按挽单商品池「店铺 × 分档」自动生成，也可手工新建草稿；<span class="op-link" onclick="resetDemo()">恢复演示数据</span></span>
+        <span class="tb-note"><span class="op-link" onclick="resetDemo()">恢复演示数据</span></span>
       </div>
       <div class="view-toggle">
         <button id="btnList" class="on" onclick="switchView('list')">列表视图</button>
@@ -172,7 +172,7 @@
   </div>
 </div>
 
-<script src="../../js/wd/retention-data.js?v=20261120b"></script>
+<script src="../../js/wd/retention-data.js?v=20261120e"></script>
 <script>
 function esc(s) {
   if (s === null || s === undefined) return '';
@@ -374,14 +374,14 @@ function resetSearch() {
 function openDetail(qs) {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type:'openTab', page:'pages/store-engine/wd-strategy-detail.html' + qs, title:'方案详情' }, '*');
-  } else { location.href = 'wd-strategy-detail.html' + qs; }
+  } else { location.href = 'wd-strategy-detail.html' + qs + (qs ? '&' : '?') + 'v=' + Date.now(); }
 }
 function viewDetail(id) {
   var s = WD.STRATEGIES.filter(function(x){ return x.id === id; })[0];
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type:'openTab', page:'pages/store-engine/wd-strategy-detail.html?id=' + encodeURIComponent(id),
       title:'方案详情 - ' + (s ? planOf(s).name : id) }, '*');
-  } else { location.href = 'wd-strategy-detail.html?id=' + encodeURIComponent(id); }
+  } else { location.href = 'wd-strategy-detail.html?id=' + encodeURIComponent(id) + '&v=' + Date.now(); }
 }
 function editDetail(id) { openDetail('?id=' + encodeURIComponent(id) + '&mode=edit'); }
 function addNew() {

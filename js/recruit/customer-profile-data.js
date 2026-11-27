@@ -1,4 +1,4 @@
-/* 客户档案库 — 种子数据（主从式可编辑 Demo）
+/* 客户档案管理 — 种子数据（主从式可编辑 Demo）
  * 结构说明：
  *   profile.sections: 有序分区数组，每项 { title, hint, fields:[{label,value}] }
  *   profile.tables:   四个子表 { 账号子表/跟进记录/回款订单/资质附件 }，每项 { columns:[], rows:[[]] }

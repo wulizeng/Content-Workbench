@@ -22,23 +22,17 @@
   .op-link { color:var(--primary); cursor:pointer; font-size:12px; }
   .op-link:hover { text-decoration:underline; }
   .op-sep { color:var(--border); margin:0 6px; }
-  .lead { background:linear-gradient(135deg,#eef0ff 0%,#f8f9ff 100%); border:1px solid #dce0f8; border-radius:10px; padding:12px 16px; margin-bottom:12px; font-size:12px; color:#3f4a9e; line-height:1.75; }
-  .lead b { color:var(--ink); }
-  .lead code { font-family:"SF Mono","Menlo",monospace; font-size:11px; color:var(--primary); background:#fff; padding:2px 7px; border-radius:5px; border:1px solid #dce0f8; }
   .table-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
   .tb-note { font-size:11.5px; color:var(--text-tertiary); }
 
-  /* 页签：策略配置 / 执行记录 */
+  /* 页签：策略配置 / 策略执行记录 */
   .rt-tabs { display:flex; gap:2px; border-bottom:1px solid var(--border); margin-bottom:14px; }
   .rt-tab { border:none; background:none; padding:10px 16px; font-family:inherit; font-size:13px; color:var(--text-secondary);
     cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; transition:color .16s, border-color .16s; }
   .rt-tab:hover { color:var(--ink); }
   .rt-tab.on { color:var(--primary); font-weight:600; border-bottom-color:var(--primary); }
-  .rt-tab .n { display:inline-block; margin-left:6px; padding:1px 6px; border-radius:9px; background:#f1f5f9;
-    color:#64748b; font-size:11px; font-weight:600; }
-  .rt-tab.on .n { background:#eef0ff; color:var(--primary); }
 
-  /* 执行记录 */
+  /* 策略执行记录 */
   .rt-quick { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-left:12px; }
   .rt-chip { padding:4px 11px; border:1px solid var(--border); border-radius:14px; background:#fff; font-family:inherit;
     font-size:12px; color:var(--text-secondary); cursor:pointer; transition:all .14s; }
@@ -117,15 +111,10 @@
 
   <div class="page-title">商品判定策略</div>
 
-  <div class="lead">
-    每条策略只对应<b>一个店铺</b>：先用商品中类 / 销售件数 / 退货率倍数判“是否挽单”，再用分档规则按毛利率定档。
-    保存后于下周一批处理重算标签，<b>周内不翻转</b>。
-  </div>
-
   <!-- 页签 -->
   <div class="rt-tabs" role="tablist">
     <button type="button" class="rt-tab on" id="tabCfg" role="tab" aria-selected="true" onclick="switchTab('cfg')">策略配置</button>
-    <button type="button" class="rt-tab" id="tabRuns" role="tab" aria-selected="false" onclick="switchTab('runs')">执行记录<span class="n" id="runsBadge">0</span></button>
+    <button type="button" class="rt-tab" id="tabRuns" role="tab" aria-selected="false" onclick="switchTab('runs')">策略执行记录</button>
   </div>
 
   <div id="paneCfg">
@@ -199,7 +188,7 @@
   </div>
   </div><!-- /paneCfg -->
 
-  <!-- 执行记录 -->
+  <!-- 策略执行记录 -->
   <div id="paneRuns" style="display:none;">
     <div class="search-area">
       <div class="search-row">
@@ -263,7 +252,7 @@
         </table>
       </div>
       <div class="pagination">
-        <span class="page-info">共 <strong id="runsCount">0</strong> 条执行记录</span>
+        <span class="page-info">共 <strong id="runsCount">0</strong> 条策略执行记录</span>
       </div>
     </div>
   </div><!-- /paneRuns -->
@@ -290,7 +279,7 @@
   </div>
 </div>
 
-<script src="../../js/wd/retention-data.js?v=20261120b"></script>
+<script src="../../js/wd/retention-data.js?v=20261120e"></script>
 <script>
 function esc(s) {
   if (s === null || s === undefined) return '';
@@ -377,21 +366,21 @@ function openDetail(q) {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type:'openTab', page:'pages/store-engine/wd-tag-rule-detail.html' + q, title:title }, '*');
   } else {
-    location.href = 'wd-tag-rule-detail.html' + q;
+    location.href = 'wd-tag-rule-detail.html' + q + (q ? '&' : '?') + 'v=' + Date.now();
   }
 }
 function viewDetail(id) { openDetail('?id=' + encodeURIComponent(id)); }
 function editDetail(id) { openDetail('?id=' + encodeURIComponent(id) + '&mode=edit'); }
 function addNew() { openDetail('?id=new'); }
 function resetDemo() {
-  if (!confirm('将丢弃本地保存的策略编辑与执行记录操作，恢复为初始演示数据。是否继续？')) return;
+  if (!confirm('将丢弃本地保存的策略编辑与策略执行记录操作，恢复为初始演示数据。是否继续？')) return;
   WD.resetTagRules();
   WD.resetRunOverrides();
   localStorage.removeItem('wd_plans');
   location.reload();
 }
 
-/* ===== 执行记录页签 ===== */
+/* ===== 策略执行记录页签 ===== */
 var curTab = 'cfg', runsQuick = 'latest', drawerRunId = '';
 
 function initRunFilters() {
@@ -436,7 +425,7 @@ function renderRuns() {
   var tb = document.getElementById('runsBody');
   if (!rows.length) {
     tb.innerHTML = '<tr><td colspan="15" class="empty-state"><span class="empty-icon">&#128203;</span>'
-      + '<div class="empty-text">暂无符合条件的执行记录</div>'
+      + '<div class="empty-text">暂无符合条件的策略执行记录</div>'
       + '<div class="empty-hint">可放宽批次与筛选条件后重试</div></td></tr>';
   } else {
     tb.innerHTML = rows.map(function(x) {
@@ -463,12 +452,9 @@ function renderRuns() {
     }).join('');
   }
   document.getElementById('runsCount').textContent = rows.length;
-  // 页签徒章与说明条：本批次异常数 / 汇总口径
+  // 汇总口径条：本批次异常数（页签不再挂数字徒章）
   var latest = WD.tagRuns().filter(function(x) { return x.latest; });
   var failN = latest.filter(function(x) { return x.failCnt > 0; }).length;
-  var badge = document.getElementById('runsBadge');
-  badge.textContent = failN ? failN : latest.length;
-  badge.title = failN ? '本批次有 ' + failN + ' 个店铺同步失败' : '本批次 ' + latest.length + ' 个店铺均无需处理';
   var sumIn = latest.reduce(function(a, x) { return a + x.inCnt; }, 0);
   document.getElementById('runsNote').textContent = '本批次 ' + WD.WEEK + ' · ' + latest.length + ' 个店铺 · 进池 '
     + sumIn + ' 款 · 同步失败 ' + failN + ' 个';
@@ -489,7 +475,7 @@ function quickRuns(k) {
 function runRunQuery() {
   runsQuick = '';
   renderRuns();
-  toast('命中 ' + filteredRuns().length + ' 条执行记录', 'info');
+  toast('命中 ' + filteredRuns().length + ' 条策略执行记录', 'info');
 }
 function resetRunQuery() {
   ['rShop', 'rRule'].forEach(function(i) { document.getElementById(i).value = ''; });
@@ -547,7 +533,7 @@ function renderRunDrawer() {
     + '<div class="kpi-box"><div class="k">生成方案</div><div class="v">' + x.planCnt + '</div></div>'
     + '<div class="kpi-box"><div class="k">同步成功 / 失败</div><div class="v" style="font-size:15px;"><span style="color:#059669;">' + x.okCnt + '</span> / <span style="color:' + (x.failCnt ? '#dc2626' : '#94a3b8') + ';">' + x.failCnt + '</span></div></div>'
     + '</div>'
-    + (x.noPlanNote ? '<div class="dw-note">' + esc(x.noPlanNote) + '。方案按「店铺 × 分档」自动生成，属于批处理下一环。</div>' : '')
+    + (x.noPlanNote ? '<div class="dw-note">' + esc(x.noPlanNote) + '</div>' : '')
     + '<div class="tier-row">' + ['L', 'YM', 'YH'].map(function(k) {
         var t = imp ? imp.tierMove.filter(function(m) { return m.name === WD.RUN_TIER_NAME[k]; })[0] : null;
         return '<div class="tier-box"><div class="tn">' + WD.RUN_TIER_NAME[k] + '</div>'
@@ -561,7 +547,6 @@ function renderRunDrawer() {
         + '<td>' + imp.newIn + ' 款</td><td>' + imp.movedOut + ' 款</td><td>' + imp.movedTierCnt + ' 款</td>'
         + imp.tierMove.map(function(m) { return '<td style="color:' + (m.delta >= 0 ? '#059669' : '#dc2626') + ';">' + deltaTxt(m.delta) + '</td>'; }).join('')
         + '</tr></tbody></table>'
-        + '<div class="dw-note">本周批处理结果与上周相比的变化量；档位迁移指同一款商品因毛利率变动而换档，不会改变是否挽单的结论。</div>'
       : '<div class="dw-note">没有可对比的上一批次记录。</div>') + '</div>';
 
   var plans = WD.STRATEGIES.filter(function(s) { return s.shopCode === x.shopCode && !s.isLegacy; });
@@ -578,11 +563,9 @@ function renderRunDrawer() {
     + '</tbody></table>'
     + (x.failReason ? '<div class="dw-fail"><b>同步失败原因：</b>' + esc(x.failReason) + '</div>' : '') + '</div>';
 
-  html += '<div class="dw-sec"><h4>下发与重试</h4><div class="dw-note">'
-    + '同一方案编号在抖店原地更新，不会重复新建。'
-    + (x.retryCnt ? '已重试 ' + x.retryCnt + ' 次，最近一次 ' + esc(x.retryAt) + '。' : '')
-    + (x.rolledBack ? '本批次已回滚，仅影响线上生效的批版本，不修改策略参数。' : '')
-    + '</div></div>';
+  var retryNote = (x.retryCnt ? '已重试 ' + x.retryCnt + ' 次，最近一次 ' + esc(x.retryAt) + '。' : '')
+    + (x.rolledBack ? '本批次已回滚，仅影响线上生效的批版本，不修改策略参数。' : '');
+  html += retryNote ? '<div class="dw-sec"><h4>下发与重试</h4><div class="dw-note">' + retryNote + '</div></div>' : '';
   document.getElementById('rtBody').innerHTML = html;
 
   var footTxt;
@@ -619,7 +602,7 @@ function doRollback() {
 function openPlan(id) {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type:'openTab', page:'pages/store-engine/wd-strategy-detail.html?id=' + encodeURIComponent(id), title:'挽单方案详情' }, '*');
-  } else { location.href = 'wd-strategy-detail.html?id=' + encodeURIComponent(id); }
+  } else { location.href = 'wd-strategy-detail.html?id=' + encodeURIComponent(id) + '&v=' + Date.now(); }
 }
 
 function switchTab(name) {
@@ -657,7 +640,7 @@ renderTable(current);
 initRunFilters();
 renderRuns();
 
-// 支持从策略详情页「查看全部执行记录」直达：?tab=runs&rule=PDxxx
+// 支持从策略详情页「查看全部策略执行记录」直达：?tab=runs&rule=PDxxx
 (function deepLink() {
   var t = (location.search.match(/[?&]tab=(\w+)/) || [])[1];
   var rid = (location.search.match(/[?&]rule=([^&]+)/) || [])[1];

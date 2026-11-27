@@ -199,20 +199,6 @@
   .cost-sug:hover { color:#f56a00; text-decoration:underline; }
   .cost-sug.ro { cursor:default; }
   .cost-sug.ro:hover { color:#ff7d00; text-decoration:none; }
-  .cost-help-wrap { position:relative; display:inline-flex; align-items:center; }
-  .cost-help { width:17px; height:17px; border:none; background:none; color:#a9aeb8; cursor:pointer; padding:0;
-    display:inline-flex; align-items:center; justify-content:center; border-radius:50%; transition:color .14s, transform .14s; }
-  .cost-help:hover, .cost-help:focus-visible { color:var(--blue); transform:scale(1.12); outline:none; }
-  .cost-tip { position:absolute; left:50%; bottom:calc(100% + 9px); width:288px; z-index:80;
-    background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 12px 32px rgba(15,23,42,.16);
-    padding:11px 13px; font-size:12px; font-weight:400; color:var(--txt); line-height:1.75; text-align:left; display:none; }
-  .cost-tip.show { display:block; animation:msIn .16s cubic-bezier(.22,.9,.3,1) both; }
-  .cost-tip.below { bottom:auto; top:calc(100% + 9px); animation:msInUp .16s cubic-bezier(.22,.9,.3,1) both; }
-  .cost-tip::after { content:""; position:absolute; left:var(--ax,50%); bottom:-5px; width:8px; height:8px; background:#fff;
-    border-right:1px solid var(--line); border-bottom:1px solid var(--line); transform:translateX(-50%) rotate(45deg); }
-  .cost-tip.below::after { bottom:auto; top:-5px; transform:translateX(-50%) rotate(225deg); }
-  .cost-tip .t { font-weight:700; color:var(--txt); margin-bottom:4px; }
-  .cost-tip b { color:#ff7d00; }
   .err-tip { display:none; font-size:11.5px; color:#f53f3f; margin-top:7px; }
   .err-tip.show { display:block; }
   .foot-bar { display:flex; justify-content:flex-end; gap:10px; padding:18px 0 6px; border-top:1px solid #eef0f5; margin-top:10px; }
@@ -505,14 +491,8 @@
             <span class="txt">成本不超过</span>
             <span class="rf-box"><input type="number" id="costInput" min="0" step="50" placeholder="请输入"><span class="unit">元</span></span>
             <span class="cost-sug" id="costSug"></span>
-            <span class="cost-help-wrap" id="costHelpWrap">
-              <button type="button" class="cost-help" id="costHelp" aria-label="建议额度说明" aria-expanded="false">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.6c0 1.6-2.4 2.1-2.4 3.4"/><line x1="12" y1="16.6" x2="12" y2="16.7"/></svg>
-              </button>
-              <div class="cost-tip" id="costTip" role="tooltip"></div>
-            </span>
           </div>
-          <div class="rf-hint">当日补偿总额超过该上限时，将不会推送挽单方案给用户。</div>
+          <div class="rf-hint">超过当日上限不再推送挽单方案。</div>
         </div>
       </div>
     </div>
@@ -638,7 +618,7 @@
   </div>
 </div>
 
-<script src="../../js/wd/retention-data.js?v=20261120b"></script>
+<script src="../../js/wd/retention-data.js?v=20261120e"></script>
 <script>
 function esc(s) {
   if (s === null || s === undefined) return '';
@@ -914,7 +894,6 @@ document.getElementById('reasonSel').addEventListener('focusout', function(e) {
 });
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {
-    if (document.getElementById('costTip').classList.contains('show')) { closeCostTip(); return; }
     if (document.getElementById('aaMask').classList.contains('show')) { closeAutoApprove(); return; }
     if (drawerOpen) { closeItemDrawer(); return; }
     closeReasonPanel();
@@ -1225,7 +1204,7 @@ function renderSolution() {
     box.innerHTML = '<div class="rf-line"><span class="txt">统一退款</span>'
       + '<span class="rf-box"><input type="number" id="rfFixed" min="0" step="0.1" value="' + (row0.fixed || '') + '" placeholder="请输入"' + dis
       + ' oninput="setFixedVal(this.value)"><span class="unit">元</span></span></div>'
-      + '<div class="rf-hint">若超过消费者售后申请金额则不执行挽留方案，可配置自动审核助手的 <span class="lnk" onclick="openAutoApprove()">小金额自动同意退款</span> 方案</div>'
+      + '<div class="rf-hint">超过售后申请金额不执行；可配置 <span class="lnk" onclick="openAutoApprove()">小金额自动同意退款</span></div>'
       + '<div class="aa-state' + (aa.on ? ' on' : '') + '" id="aaState">'
       + '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
       + (aa.on ? '小金额自动同意退款已开启：售后申请金额 ≤ ' + (aa.cap === null ? '不限' : aa.cap + ' 元') + ' 时自动同意退款'
@@ -1239,7 +1218,7 @@ function renderSolution() {
       + '<span class="sep">，且最高不超过</span>'
       + '<span class="rf-box"><input type="number" id="rfCap" min="0" step="1" value="' + (d.ratioCap === null || d.ratioCap === undefined ? '' : d.ratioCap) + '" placeholder="选填"' + dis
       + ' oninput="setRatioCapVal(this.value)"><span class="unit">元</span></span></div>'
-      + '<div class="rf-hint">选填内容为空则表示不设置金额上限；若计算后的退款金额小于1元，则按1元挽留。</div>';
+      + '<div class="rf-hint">空 = 不设上限；不足 1 元按 1 元。</div>';
   } else {
     // 存量「按订单实付金额百分比退款」已不开放，只读展示原分档比例
     var pcts = (d.amountRows || []).map(function(r) { return r.suggest; });
@@ -1360,7 +1339,6 @@ function renderCost() {
   sugEl.className = 'cost-sug' + (editing ? '' : ' ro');
   sugEl.title = editing ? '点击填入建议额度' : '';
   sugEl.onclick = editing ? applySuggestBudget : null;
-  renderCostTip();
 }
 function suggestBudgetOf() { return p().suggestBudget || 200; }
 function applySuggestBudget() {
@@ -1369,54 +1347,8 @@ function applySuggestBudget() {
   p().dailyBudget = sug;
   document.getElementById('costInput').value = sug;
   document.getElementById('errCost').classList.remove('show');
-  renderCostTip();
   toast('已填入建议额度 ' + sug + ' 元', 'success');
 }
-function renderCostTip() {
-  document.getElementById('costTip').innerHTML = '<div class="t">建议额度说明</div>'
-    + '基于店铺历史订单、售后退款数据等，系统预测该金额可覆盖店铺最大挽回金额。';
-}
-var costTipPinned = false;
-function openCostTip() {
-  var tip = document.getElementById('costTip'), help = document.getElementById('costHelp'), wrap = document.getElementById('costHelpWrap');
-  var r = help.getBoundingClientRect();
-  if (r.top < 8 || r.bottom > window.innerHeight - 8) {
-    help.scrollIntoView({ block: 'center' });
-    r = help.getBoundingClientRect();
-  }
-  tip.classList.add('show');
-  help.setAttribute('aria-expanded', 'true');
-  var th = tip.offsetHeight, tw = tip.offsetWidth;
-  var below = r.top < th + 20;
-  if (below && r.bottom + th + 12 > window.innerHeight) below = false;
-  tip.classList.toggle('below', below);
-  // 水平夹取：气泡不超出视口左右缘，箭头仍指向图标
-  var wr = wrap.getBoundingClientRect();
-  var hc = r.left + r.width / 2;
-  var cx = Math.min(Math.max(hc, tw / 2 + 8), window.innerWidth - tw / 2 - 8);
-  tip.style.marginLeft = (-tw / 2) + 'px';
-  tip.style.left = (cx - wr.left) + 'px';
-  tip.style.setProperty('--ax', (hc - (cx - tw / 2)) + 'px');
-}
-function closeCostTip() {
-  costTipPinned = false;
-  document.getElementById('costTip').classList.remove('show');
-  document.getElementById('costHelp').setAttribute('aria-expanded', 'false');
-}
-document.getElementById('costHelp').addEventListener('click', function(e) {
-  e.stopPropagation();
-  costTipPinned = !costTipPinned;
-  if (costTipPinned) openCostTip(); else closeCostTip();
-});
-document.getElementById('costHelpWrap').addEventListener('mouseenter', openCostTip);
-document.getElementById('costHelpWrap').addEventListener('mouseleave', function() { if (!costTipPinned) closeCostTip(); });
-document.getElementById('costHelp').addEventListener('focus', openCostTip);
-document.getElementById('costHelp').addEventListener('blur', function() { if (!costTipPinned) closeCostTip(); });
-document.addEventListener('click', function(e) {
-  var wrap = document.getElementById('costHelpWrap');
-  if (wrap && !wrap.contains(e.target)) closeCostTip();
-});
-
 function renderAll() {
   if (!plan) return;
   renderHead(); renderInfo(); renderConditions(); renderSolution();
@@ -1741,7 +1673,7 @@ function goBack() {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({type:'openTab', page:'pages/store-engine/wd-strategy.html', title:'挽单方案'}, '*');
     window.parent.postMessage({type:'closeTab'}, '*');
-  } else { location.href = 'wd-strategy.html'; }
+  } else { location.href = 'wd-strategy.html?v=' + Date.now(); }
 }
 function toast(msg, type) {
   var c = document.getElementById('toastContainer');

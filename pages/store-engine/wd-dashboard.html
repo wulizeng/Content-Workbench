@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>退货挽单看板</title>
+<link rel="stylesheet" href="../../css/style.css">
+<style>
+  :root { --ink:#0f172a; --db-accent:#5b6cf5; }
+  .data-table thead th, .data-table tbody td { text-align:center; white-space:nowrap; }
+  .data-table .col-left { text-align:left; }
+  .plan-no { font-family:"SF Mono","Menlo",monospace; font-size:12px; color:var(--primary); font-weight:600; cursor:pointer; }
+  .plan-no:hover { text-decoration:underline; }
+
+  /* ===== 数据周期条 ===== */
+  .pool-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    background:var(--bg-white); border:1px solid var(--border); border-left:3px solid var(--db-accent);
+    border-radius:10px; padding:11px 16px; margin-bottom:12px; }
+  .ph-refresh { font-size:12px; color:var(--text-secondary); }
+  .ph-refresh code { font-family:"SF Mono","Menlo",monospace; font-size:11.5px; color:var(--primary-700);
+    background:var(--primary-50); padding:2px 8px; border-radius:6px; border:1px solid var(--primary-100); }
+  .rf-btn { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 14px; border-radius:8px;
+    border:1px solid var(--primary-100); background:#fff; color:var(--primary-700); font-size:12.5px; font-weight:700; cursor:pointer;
+    transition:background .2s, box-shadow .2s; }
+  .rf-btn:hover { background:var(--primary-50); box-shadow:0 4px 14px rgba(91,108,245,.16); }
+  .rf-btn svg { transition:transform .5s cubic-bezier(.3,.7,.3,1); }
+  .rf-btn.spin svg { transform:rotate(360deg); }
+
+  /* ===== 指标卡 ===== */
+  .kpi-grid { display:grid; grid-template-columns:1.3fr repeat(3,1fr); gap:12px; margin-bottom:12px; align-items:stretch; }
+  .kpi { position:relative; overflow:hidden; min-width:0; display:flex; flex-direction:column;
+    background:var(--bg-white); border:1px solid var(--border); border-radius:12px; padding:12px 13px 11px; }
+  .kpi::before { content:''; position:absolute; left:0; top:0; width:100%; height:3px; background:var(--accent,#5b6cf5); opacity:.85; }
+  .kpi-label { font-size:11.5px; font-weight:600; color:var(--text-secondary); }
+  .kpi-val { font-size:25px; font-weight:800; color:var(--ink); margin-top:7px; line-height:1.05; letter-spacing:-.4px; font-variant-numeric:tabular-nums; }
+  .kpi-val small { font-size:11.5px; font-weight:600; color:var(--text-tertiary); margin-left:3px; }
+  .kpi-val.t-danger { color:var(--danger-hover); }
+  .kpi-sub { font-size:10.5px; color:var(--text-tertiary); margin-top:5px; line-height:1.5; }
+  .kpi-hero { color:#fff; border:none; padding:13px 15px 11px; background:var(--primary-600); }
+  .kpi-hero::before { display:none; }
+  .kpi-hero .kpi-label { color:rgba(255,255,255,.92); font-size:12px; }
+  .kpi-hero .kpi-val { color:#fff; font-size:29px; }
+  .kpi-hero .kpi-val small { color:rgba(255,255,255,.85); }
+  .kpi-hero .kpi-sub { color:rgba(255,255,255,.9); font-size:11px; }
+
+  /* ===== 同步状态分布 ===== */
+  .dist-card { background:var(--bg-white); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .dist-title { font-size:13px; font-weight:700; color:var(--ink); margin-bottom:10px; }
+  .dist-bar { display:flex; height:14px; border-radius:999px; overflow:hidden; background:#f1f5f9; }
+  .dist-seg { height:100%; transition:width .5s cubic-bezier(.3,.7,.3,1); }
+  .dist-seg.s-success { background:#059669; } .dist-seg.s-syncing { background:#2563eb; }
+  .dist-seg.s-pending { background:#d97706; } .dist-seg.s-failed { background:#dc2626; }
+  .dist-legend { display:flex; gap:18px; flex-wrap:wrap; margin-top:10px; }
+  .lg-item { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--text-secondary); }
+  .lg-item i { width:8px; height:8px; border-radius:50%; }
+  .lg-item b { color:var(--ink); font-variant-numeric:tabular-nums; }
+
+  /* ===== 双栏 ===== */
+  .db-cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:12px; margin-bottom:12px; }
+  .db-card { background:var(--bg-white); border:1px solid var(--border); border-radius:12px; padding:14px 16px; min-width:0; }
+  .db-card h3 { margin:0 0 10px; font-size:13px; font-weight:700; color:var(--ink); }
+  .dyn-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  .dyn-cell { border:1px solid var(--border-light); border-radius:9px; padding:10px 12px; background:#fbfcfe; }
+  .dyn-cell b { display:block; font-size:20px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
+  .dyn-cell b.up { color:#059669; } .dyn-cell b.down { color:#d97706; }
+  .dyn-cell span { font-size:11px; color:var(--text-tertiary); }
+  .mini-table { width:100%; border-collapse:collapse; font-size:12px; }
+  .mini-table th { background:var(--bg); color:var(--text-secondary); font-weight:600; text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); }
+  .mini-table td { padding:7px 10px; border-bottom:1px solid var(--border-light); color:var(--text); }
+  .mini-table tr:last-child td { border-bottom:none; }
+
+  /* ===== 状态徽章 ===== */
+  .sy-tag { display:inline-flex; align-items:center; gap:5px; padding:2px 10px; border-radius:12px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+  .sy-tag::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .sy-done { background:#ecfdf5; color:#059669; }
+  .sy-doing { background:#dbeafe; color:#2563eb; }
+  .sy-pending { background:#fffbeb; color:#d97706; }
+  .sy-fail { background:#fef2f2; color:#dc2626; }
+  .tier-tag { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:10px; font-size:11.5px; font-weight:600; white-space:nowrap; }
+  .tier-tag::before { content:''; width:5px; height:5px; border-radius:50%; background:currentColor; }
+  .tier-tag.t-yh { background:#ecfdf5; color:#059669; }
+  .tier-tag.t-ym { background:#dbeafe; color:#2563eb; }
+  .tier-tag.t-l { background:#f1f5f9; color:#647084; }
+  .op-link { color:var(--primary); font-size:12px; cursor:pointer; background:none; border:none; padding:0; }
+  .op-link:hover { text-decoration:underline; }
+  .sec-title { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:700; color:var(--ink); margin:16px 2px 9px; }
+  .sec-title::before { content:''; width:3px; height:14px; border-radius:2px; background:var(--db-accent); }
+  .sec-title .cnt { font-size:12px; font-weight:600; color:var(--text-tertiary); }
+
+  @media (max-width:1024px) { .kpi-grid { grid-template-columns:repeat(2,1fr); } .db-cols { grid-template-columns:1fr; } }
+  @media (max-width:620px) { .kpi-grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="page-container">
+  <div id="toastContainer" class="toast-container"></div>
+  <script>
+    if (window.parent) { window.parent.postMessage({type:'breadcrumb', text:'售后挽单 <span>/</span> 退货挽单看板'}, '*'); }
+  </script>
+
+  <div class="page-title">退货挽单看板</div>
+
+  <div class="pool-head">
+    <span class="ph-refresh">数据周期 <code id="phWeek"></code>　回读校验 <code id="phChk"></code>　下次重算 <code id="phNext"></code></span>
+    <button class="rf-btn" id="rfBtn" type="button" onclick="refreshBoard(true)">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+      刷新状态
+    </button>
+  </div>
+
+  <!-- 指标卡 -->
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <!-- 同步状态分布 -->
+  <div class="dist-card">
+    <div class="dist-title">方案同步状态分布</div>
+    <div class="dist-bar" id="distBar"></div>
+    <div class="dist-legend" id="distLegend"></div>
+  </div>
+
+  <!-- 本周池动态 + 店铺覆盖 -->
+  <div class="db-cols">
+    <div class="db-card">
+      <h3>本周商品池动态</h3>
+      <div class="dyn-grid" id="dynGrid"></div>
+    </div>
+    <div class="db-card">
+      <h3>店铺覆盖</h3>
+      <div style="overflow-x:auto;">
+        <table class="mini-table">
+          <thead><tr><th>店铺</th><th>判定策略</th><th>挽单款</th><th>挽单方案</th></tr></thead>
+          <tbody id="shopBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 方案同步状态 -->
+  <div class="sec-title">方案同步状态 <span class="cnt" id="planCnt"></span></div>
+  <div class="table-area">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>方案编号</th><th>店铺</th><th>分档</th><th>最大挽留比例</th><th>同步状态</th><th>更新时间</th><th>操作</th></tr>
+        </thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 最新批次执行 -->
+  <div class="sec-title">最新批次执行 <span class="cnt" id="runCnt"></span></div>
+  <div class="table-area">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr><th>批次</th><th>店铺</th><th>进池款</th><th>未进池</th><th>方案数</th><th>同步状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="runBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/wd/retention-data.js?v=20261120e"></script>
+<script>
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML;
+}
+function toast(msg, type) {
+  var box = document.getElementById('toastContainer');
+  var el = document.createElement('div');
+  el.className = 'toast' + (type && type !== 'success' ? ' ' + type : '');
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(function () { el.remove(); }, 2600);
+}
+function openTab(page, title) {
+  if (window.top && window.top !== window) {
+    window.top.postMessage({type:'openTab', page:page, title:title}, '*');
+  } else {
+    var u = new URL(page.replace('pages/store-engine/', ''), document.baseURI);
+    u.search += (u.search ? '&' : '?') + 'v=' + Date.now();
+    location.assign(u.href);
+  }
+}
+function livePlans() { return WD.STRATEGIES.filter(function (s) { return !s.isLegacy; }); }
+function syncOf(s) { return s.syncStatus || WD.syncStatusOf(s); }
+function syncCounts() {
+  var c = { SUCCESS: 0, SYNCING: 0, PENDING: 0, FAILED: 0 };
+  livePlans().forEach(function (s) { c[syncOf(s).code] += 1; });
+  return c;
+}
+function syTag(code) {
+  var m = WD.PLAN_SYNC_STATUS[code];
+  return '<span class="sy-tag ' + m.tone + '">' + esc(m.label) + '</span>';
+}
+function tierTag(tier) {
+  var tn = WD.RUN_TIER_NAME[tier];
+  return tn ? '<span class="tier-tag t-' + String(tier).toLowerCase() + '">' + esc(tn) + '</span>' : '';
+}
+
+/* ===== 渲染 ===== */
+function renderHead() {
+  document.getElementById('phWeek').textContent = WD.WEEK;
+  document.getElementById('phChk').textContent = WD.OVERVIEW.checkedAt || '';
+  document.getElementById('phNext').textContent = WD.POOL.nextRun || '';
+}
+function renderKPI() {
+  var c = syncCounts();
+  var enabled = livePlans().filter(function (s) { return s.planStatus !== 'DISABLED'; }).length;
+  var cards = [
+    { hero: true, label: '本周挽单款', v: WD.POOL.wdCnt, sub: '占全局样本 ' + WD.POOL.totalSku.toLocaleString('zh-CN') + ' 款' },
+    { accent: '#5b6cf5', label: '启用方案', v: enabled, sub: '按店铺 × 分档自动生成' },
+    { accent: '#059669', label: '同步成功', v: c.SUCCESS, sub: '回读一致，平台真实生效' },
+    { accent: '#dc2626', label: '同步失败', v: c.FAILED, danger: true, sub: c.FAILED ? '回读不一致，需人工处理' : '本批回读全部一致' }
+  ];
+  document.getElementById('kpiGrid').innerHTML = cards.map(function (k) {
+    if (k.hero) {
+      return '<div class="kpi kpi-hero"><span class="kpi-label">' + esc(k.label) + '</span>'
+        + '<span class="kpi-val">' + k.v.toLocaleString('zh-CN') + '<small>款</small></span>'
+        + '<span class="kpi-sub">' + esc(k.sub) + '</span></div>';
+    }
+    return '<div class="kpi" style="--accent:' + k.accent + ';"><span class="kpi-label">' + esc(k.label) + '</span>'
+      + '<span class="kpi-val' + (k.danger && k.v ? ' t-danger' : '') + '">' + k.v + '<small>个</small></span>'
+      + '<span class="kpi-sub">' + esc(k.sub) + '</span></div>';
+  }).join('');
+}
+function renderDist() {
+  var c = syncCounts();
+  var total = Math.max(1, c.SUCCESS + c.SYNCING + c.PENDING + c.FAILED);
+  var segs = [
+    { k: 'SUCCESS', cls: 's-success', color: '#059669', label: '同步成功' },
+    { k: 'SYNCING', cls: 's-syncing', color: '#2563eb', label: '同步中' },
+    { k: 'PENDING', cls: 's-pending', color: '#d97706', label: '待同步' },
+    { k: 'FAILED', cls: 's-failed', color: '#dc2626', label: '同步失败' }
+  ];
+  document.getElementById('distBar').innerHTML = segs.filter(function (s) { return c[s.k] > 0; }).map(function (s) {
+    return '<div class="dist-seg ' + s.cls + '" style="width:' + (c[s.k] / total * 100).toFixed(1) + '%" title="' + s.label + ' ' + c[s.k] + ' 个"></div>';
+  }).join('');
+  document.getElementById('distLegend').innerHTML = segs.map(function (s) {
+    return '<span class="lg-item"><i style="background:' + s.color + '"></i>' + s.label + ' <b>' + c[s.k] + '</b></span>';
+  }).join('');
+}
+function renderDyn() {
+  var p = WD.POOL;
+  var net = p.toWd - p.toNowd;
+  var cells = [
+    { v: p.toWd, cls: 'up', l: '本周转入挽单' },
+    { v: p.toNowd, cls: 'down', l: '本周转出挽单' },
+    { v: p.prevWdCnt, cls: '', l: '上期挽单款' },
+    { v: (net > 0 ? '+' : '') + net, cls: net >= 0 ? 'up' : 'down', l: '本周净变化' }
+  ];
+  document.getElementById('dynGrid').innerHTML = cells.map(function (c) {
+    return '<div class="dyn-cell"><b class="' + c.cls + '">' + c.v.toLocaleString('zh-CN') + '</b><span>' + esc(c.l) + '</span></div>';
+  }).join('');
+}
+function renderShops() {
+  document.getElementById('shopBody').innerHTML = WD.TAG_SHOPS.map(function (sh) {
+    var rule = WD.TAG_RULES.filter(function (r) { return r.shopCode === sh.code && (r.status === 'ACTIVE' || r.status === 'PENDING'); })[0];
+    var stat = WD.shopPoolStat(sh.code);
+    var plans = livePlans().filter(function (s) { return s.shopCode === sh.code; }).length;
+    var ruleTxt = rule ? (rule.status === 'ACTIVE' ? '生效中' : '待生效') : '未配置';
+    var ruleCls = rule ? (rule.status === 'ACTIVE' ? 'sy-done' : 'sy-pending') : 'sy-fail';
+    return '<tr><td>' + esc(sh.name) + '</td>'
+      + '<td><span class="sy-tag ' + ruleCls + '">' + ruleTxt + '</span></td>'
+      + '<td>' + stat.wd + '</td><td>' + plans + '</td></tr>';
+  }).join('');
+}
+function renderPlans() {
+  var list = livePlans();
+  document.getElementById('planCnt').textContent = '共 ' + list.length + ' 个';
+  document.getElementById('planBody').innerHTML = list.map(function (s) {
+    var sy = syncOf(s);
+    return '<tr>'
+      + '<td><span class="plan-no" onclick="openTab(\'pages/store-engine/wd-strategy-detail.html?id=' + encodeURIComponent(s.id) + '\',\'挽单方案\')">' + esc(s.id) + '</span></td>'
+      + '<td class="col-left">' + esc(s.shopName || '') + '</td>'
+      + '<td>' + tierTag(s.tier) + '</td>'
+      + '<td>' + s.ratio + '%　最高 ¥' + s.cap + '</td>'
+      + '<td>' + syTag(sy.code) + '</td>'
+      + '<td>' + esc(s.updated || '') + '</td>'
+      + '<td><button class="op-link" type="button" onclick="openTab(\'pages/store-engine/wd-strategy-detail.html?id=' + encodeURIComponent(s.id) + '\',\'挽单方案\')">查看</button></td>'
+      + '</tr>';
+  }).join('');
+}
+function renderRuns() {
+  var list = WD.tagRuns().filter(function (r) { return r.latest; });
+  document.getElementById('runCnt').textContent = WD.WEEK + ' · 共 ' + list.length + ' 条';
+  document.getElementById('runBody').innerHTML = list.map(function (r) {
+    return '<tr>'
+      + '<td>' + esc(r.batch) + '</td>'
+      + '<td class="col-left">' + esc(r.shopName) + '</td>'
+      + '<td>' + r.inCnt + '</td>'
+      + '<td>' + r.outCnt + '</td>'
+      + '<td>' + r.planCnt + '</td>'
+      + '<td><span class="sy-tag ' + r.statusTone + '">' + esc(r.statusLabel) + '</span></td>'
+      + '<td><button class="op-link" type="button" onclick="openTab(\'pages/store-engine/wd-tag-rule.html?tab=runs\',\'策略执行记录\')">策略执行记录</button></td>'
+      + '</tr>';
+  }).join('');
+}
+function renderAll() { renderHead(); renderKPI(); renderDist(); renderDyn(); renderShops(); renderPlans(); renderRuns(); }
+function refreshBoard(manual) {
+  WD.reloadTagRules(); WD.reloadPlans(); WD.initPlans();
+  renderAll();
+  if (manual) {
+    var b = document.getElementById('rfBtn');
+    b.classList.add('spin'); setTimeout(function () { b.classList.remove('spin'); }, 520);
+    toast('看板状态已刷新', 'success');
+  }
+}
+window.addEventListener('storage', function (e) {
+  if (!e.key || e.key.indexOf('wd_') === 0) refreshBoard(false);
+});
+refreshBoard(false);
+</script>
+</body>
+</html>

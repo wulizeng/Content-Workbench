@@ -20,7 +20,6 @@
     background:var(--bg-white); border:1px solid var(--border); border-left:3px solid var(--primary);
     border-radius:10px; padding:11px 16px; margin-bottom:12px; }
   .ph-refresh { font-size:12px; color:var(--text-secondary); }
-  .ph-grain { font-size:11px; color:var(--text-tertiary); margin-top:4px; line-height:1.5; }
   .ph-refresh code { font-family:"SF Mono","Menlo",monospace; font-size:11.5px; color:var(--primary-700); background:var(--primary-50); padding:2px 8px; border-radius:6px; border:1px solid var(--primary-100); }
   .ph-btns { display:flex; gap:8px; flex-wrap:wrap; }
 
@@ -243,7 +242,6 @@
   .fm-item.full { grid-column:1 / -1; }
   .fm-label { display:block; font-size:11.5px; font-weight:600; color:var(--text-secondary); margin-bottom:5px; }
   .fm-label .req { color:var(--danger-hover); margin-left:2px; }
-  .fm-label .hint { font-weight:400; color:var(--text-tertiary); margin-left:5px; }
   .fm-input { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:8px; font-size:12.5px;
     outline:none; background:#fff; color:var(--ink); transition:border-color .16s, box-shadow .16s; }
   .fm-input:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(91,108,245,.13); }
@@ -388,7 +386,6 @@
   <div class="pool-head">
     <div>
       <div class="ph-refresh">数据周期 <code id="mWeek"></code> ｜ 下次更新 <code id="mNext"></code></div>
-      <div class="ph-grain">判定与挽单以「店铺 × 款」为粒度：同款下各平台商品（色码）共享同一结论与分档。</div>
     </div>
     <div class="ph-btns">
       <button class="btn btn-sm" onclick="gotoRule()">商品判定策略</button>
@@ -576,11 +573,11 @@
           <div class="fm-err" id="eSku"></div>
         </div>
         <div class="fm-item">
-          <label class="fm-label" for="aShop">适用店铺<span class="req">*</span><span class="hint">指标与策略都按店铺独立</span></label>
+          <label class="fm-label" for="aShop">适用店铺<span class="req">*</span></label>
           <select class="fm-input" id="aShop"></select>
         </div>
         <div class="fm-item">
-          <label class="fm-label" for="aBrand">品牌<span class="req">*</span><span class="hint">不决定店铺，仅作商品归属</span></label>
+          <label class="fm-label" for="aBrand">品牌<span class="req">*</span></label>
           <select class="fm-input" id="aBrand"></select>
         </div>
         <div class="fm-item">
@@ -592,12 +589,12 @@
           <select class="fm-input" id="aStatus"></select>
         </div>
         <div class="fm-item">
-          <label class="fm-label" for="aShip">销售件数<span class="req">*</span><span class="hint">发货口径</span></label>
+          <label class="fm-label" for="aShip">销售件数<span class="req">*</span></label>
           <input class="fm-input" id="aShip" type="number" min="0" step="1" placeholder="如 2600">
           <div class="fm-err" id="eShip"></div>
         </div>
         <div class="fm-item">
-          <label class="fm-label" for="aRet">退货件数<span class="req">*</span><span class="hint">完成口径</span></label>
+          <label class="fm-label" for="aRet">退货件数<span class="req">*</span></label>
           <input class="fm-input" id="aRet" type="number" min="0" step="1" placeholder="如 330">
           <div class="fm-err" id="eRet"></div>
         </div>
@@ -607,7 +604,7 @@
           <div class="fm-err" id="eMargin"></div>
         </div>
         <div class="fm-item">
-          <label class="fm-label" for="aP50">实付金额 P50（元）<span class="hint">用于命中价格带</span></label>
+          <label class="fm-label" for="aP50">实付金额 P50（元）</label>
           <input class="fm-input" id="aP50" type="number" min="0" step="1" placeholder="如 268">
           <div class="fm-err" id="eP50"></div>
         </div>
@@ -660,11 +657,11 @@
           <span class="imp-file" id="impFileName" style="display:none;"></span>
           <input type="file" id="impFile" accept=".csv,.txt,text/csv,text/plain" aria-label="选择 CSV 文件">
         </div>
-        <div class="imp-tpl"><span>首次使用建议先下载模板填写</span><span class="lnk" onclick="downloadImpTpl()">下载导入模板</span></div>
-        <div class="imp-cols"><b>列顺序</b>（无表头时按此解析）：款号*、店铺*、品牌*、中类*、商品状态*、销售件数*、退货件数*、毛利率(%)*、实付P50(元)、平台映射(是/否)、备注；店铺可填编码或名称。</div>
+        <div class="imp-tpl"><span class="lnk" onclick="downloadImpTpl()">下载导入模板</span></div>
+        <div class="imp-cols">无表头时按模板列序解析；店铺可填编码或名称。</div>
       </div>
       <div>
-        <label class="fm-label" for="impText">粘贴数据<span class="hint">支持从 Excel 复制（Tab 分隔）或 CSV 文本，输入即解析</span></label>
+        <label class="fm-label" for="impText">粘贴数据</label>
         <textarea class="imp-text" id="impText" spellcheck="false" placeholder="款号,店铺,品牌,中类,商品状态,销售件数,退货件数,毛利率(%),实付P50(元),平台映射,备注&#10;SN-26A-9001,DY-S001,森马,针织上衣,在售,2600,330,66.5,268,是,直播专供款&#10;SN-26B-9002,巴拉旗舰店,巴拉,连衣裙,在售,1800,240,58.2,143,是,"></textarea>
       </div>
     </div>
@@ -684,10 +681,10 @@
         <tbody id="impBody"></tbody>
       </table>
     </div>
-    <div class="imp-note">判定预览与单条补录使用同一套规则引擎；入池后标签随周度批处理按最新策略参数重算。重复款号（店铺内已存在或文件内重复）与校验失败行自动跳过，不影响其余行导入。</div>
+    <div class="imp-note">单次最多 500 行；重复与校验失败行自动跳过。</div>
   </div>
   <div class="modal-foot">
-    <span class="mf-note">导入的商品按「人工补录」管理，可在列表逐条删除；单次最多导入 500 行。</span>
+    <span class="mf-note">导入的商品按「人工补录」管理，可在列表逐条删除。</span>
     <div class="mf-btns">
       <button class="btn" onclick="closeImport()">取消</button>
       <button class="btn btn-primary" id="impGo" onclick="confirmImport()" disabled>确认导入</button>
@@ -695,7 +692,7 @@
   </div>
 </div>
 
-<script src="../../js/wd/retention-data.js?v=20261120b"></script>
+<script src="../../js/wd/retention-data.js?v=20261120e"></script>
 <script>
 var view = 'in';
 var sortKey = 'retRate';
@@ -722,7 +719,7 @@ document.getElementById('mNext').textContent = P.nextRun;
 function gotoRule() {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({type:'openTab', page:'pages/store-engine/wd-tag-rule.html', title:'商品判定策略'}, '*');
-  } else { location.href = 'wd-tag-rule.html'; }
+  } else { location.href = 'wd-tag-rule.html?v=' + Date.now(); }
 }
 
 // ===== 指标卡（基础统计 + 可下钻入口，与表格筛选联动）=====
@@ -803,7 +800,6 @@ function renderFocusBar(s) {
   bar.className = 'focus-bar show';
   bar.innerHTML = '<span>当前聚焦：<b>' + esc(label) + '</b></span>'
     + '<span>全量 <b>' + n(full) + '</b> 款 · 本表命中 <b>' + current.length + '</b> 款</span>'
-    + '<span style="color:var(--text-tertiary);">全量为周度批处理口径，本表为当前快照样本与人工补录</span>'
     + '<span class="fb-x" onclick="clearFocus()">清除聚焦</span>';
 }
 
@@ -894,7 +890,7 @@ function ruleHtml(r) {
 function gotoRuleById(id) {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type:'openTab', page:'pages/store-engine/wd-tag-rule-detail.html?id=' + encodeURIComponent(id), title:'商品判定策略明细' }, '*');
-  } else { location.href = 'wd-tag-rule-detail.html?id=' + encodeURIComponent(id); }
+  } else { location.href = 'wd-tag-rule-detail.html?id=' + encodeURIComponent(id) + '&v=' + Date.now(); }
 }
 
 // ===== 取数 + 渲染 =====
@@ -1580,9 +1576,9 @@ function renderImport() {
   var sum = document.getElementById('impSum'), body = document.getElementById('impBody');
   var go = document.getElementById('impGo');
   if (!impRows.length) {
-    sum.innerHTML = '<span class="ph">尚未解析数据：上传文件或粘贴内容后，此处展示逐行校验与判定预览</span>';
+    sum.innerHTML = '<span class="ph">尚未解析数据</span>';
     body.innerHTML = '<tr><td colspan="6"><div class="imp-empty"><span class="ico">&#128228;</span>'
-      + '上传 CSV 文件或粘贴表格数据后，逐行展示校验结果与判定预览<br>可先下载导入模板，按列顺序填写后再上传</div></td></tr>';
+      + '上传 CSV 文件或粘贴表格数据开始导入</div></td></tr>';
     go.disabled = true; go.textContent = '确认导入';
     return;
   }

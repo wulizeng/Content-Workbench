@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>售后挽单助手</title>
+<link rel="stylesheet" href="../../css/style.css">
+<style>
+  :root {
+    --wf-ink: #172033;
+    --wf-line: #dfe4ee;
+    --wf-accent: #5b6cf5;
+  }
+  body {
+    min-width: 0; margin: 0; color: var(--wf-ink);
+    background:
+      radial-gradient(circle at 83% 3%, rgba(91, 108, 245, .08), transparent 23rem),
+      linear-gradient(180deg, #f9fbff 0, #f5f7fb 21rem, #f4f6fa 100%);
+  }
+  button { font: inherit; }
+  .page-wrap { width: 100%; max-width: 1600px; min-height: 100%; margin: 0 auto; padding: 24px 28px 48px; }
+
+  /* ===== 首屏 hero ===== */
+  .hero {
+    position: relative; min-height: 132px; margin-bottom: 18px; padding: 24px 28px; overflow: hidden;
+    border: 1px solid rgba(91, 108, 245, .11); border-radius: 18px;
+    background: linear-gradient(110deg, rgba(255, 255, 255, .98) 0 54%, rgba(244, 247, 255, .88) 100%), #fff;
+    box-shadow: 0 10px 30px rgba(52, 65, 112, .06);
+  }
+  .hero::before, .hero::after { content: ""; position: absolute; pointer-events: none; }
+  .hero::before { top: -82px; right: 12px; width: 350px; height: 210px; border: 1px solid rgba(91, 108, 245, .12); border-radius: 50%; transform: rotate(17deg); }
+  .hero::after { right: 86px; bottom: -88px; width: 250px; height: 190px; border-radius: 48%;
+    background: linear-gradient(145deg, rgba(91, 108, 245, .12), rgba(32, 169, 223, .025)); transform: rotate(-12deg); }
+  .hero-copy { position: relative; z-index: 2; max-width: 760px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 8px; color: var(--wf-accent);
+    font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+  .eyebrow::before { content: ""; width: 18px; height: 2px; border-radius: 99px; background: currentColor; }
+  .hero h1 { margin: 0 0 7px; color: #121a2b; font-size: 24px; line-height: 1.3; font-weight: 800; letter-spacing: -.02em; }
+
+  /* ===== 四阶段工作流 ===== */
+  .workflow { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr) 30px minmax(0, 1fr) 30px minmax(0, 1fr); align-items: stretch; }
+  .stage-card { position:relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column;
+    border: 1px solid var(--wf-line); border-radius: 16px; background: rgba(255, 255, 255, .96);
+    box-shadow: 0 8px 24px rgba(29, 43, 84, .045); animation: stage-in .38s ease-out both; }
+  .stage-card.clickable { cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+  .stage-card.clickable:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--stage-color) 32%, var(--wf-line));
+    box-shadow: 0 14px 30px rgba(29, 43, 84, .10); }
+  .stage-card.clickable:active { transform: translateY(-1px) scale(.995); }
+  .stage-card.clickable:focus-visible { outline: 3px solid rgba(91, 108, 245, .28); outline-offset: 2px; }
+  .stage-card:nth-of-type(2) { animation-delay: .05s; }
+  .stage-card:nth-of-type(3) { animation-delay: .1s; }
+  .stage-card:nth-of-type(4) { animation-delay: .15s; }
+  .stage-head { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px;
+    min-height: 74px; padding: 12px 14px 12px 16px; border-bottom: 1px solid #edf0f5;
+    background: linear-gradient(90deg, #fff, #fbfcff); }
+  .stage-head::after { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--stage-color); opacity: .86; }
+  .stage-number { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 8px;
+    color: var(--stage-color); background: var(--stage-soft); font-size: 12px; font-weight: 800; }
+  .stage-title { min-width: 0; }
+  .stage-title h2 { margin: 0 0 3px; color: #1d2638; font-size: 15px; line-height: 1.4; font-weight: 750; }
+  .stage-tag { align-self: start; display: inline-flex; align-items: center; gap: 7px; min-width: 86px;
+    margin: -12px -14px 0 0; padding: 8px 11px 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--stage-color) 16%, transparent); border-top: 0; border-right: 0;
+    border-radius: 0 0 0 12px; color: var(--stage-color);
+    background: linear-gradient(135deg, #fff, var(--stage-soft));
+    box-shadow: -4px 5px 14px color-mix(in srgb, var(--stage-color) 8%, transparent); white-space: nowrap; }
+  .stage-tag::before { content: ""; width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%;
+    background: var(--stage-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--stage-color) 12%, transparent); }
+  .stage-tag-label { color: #536078; font-size: 10px; line-height: 1; font-weight: 650; }
+
+  .stage-body { display: flex; flex-direction: column; flex: 1; padding: 14px 14px 16px; }
+  /* 菜单名称列表（参考分销全景图 function-group / action-list） */
+  .function-group { display: flex; flex-direction: column; flex: 1; }
+  .group-title { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; color: #384255;
+    font-size: 12px; line-height: 1.4; font-weight: 750; }
+  .group-icon { display: grid; place-items: center; width: 18px; height: 18px; flex: 0 0 auto; border-radius: 6px;
+    color: var(--stage-color); background: color-mix(in srgb, var(--stage-color) 11%, #fff); }
+  .group-icon svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .action-list { display: grid; gap: 7px; padding-left: 12px; border-left: 1px dashed #e4e8f1; }
+  .action-item { position: relative; display: flex; align-items: center; width: 100%; min-height: 42px; padding: 8px 11px;
+    border: 1px solid transparent; border-radius: 9px; color: #30394c;
+    background: linear-gradient(100deg, #f7f8fb, #f5f6fa); font-size: 12px; font-weight: 600; text-align: left;
+    cursor: pointer; touch-action: manipulation;
+    transition: border-color .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
+  .action-item::before { content: ""; width: 5px; height: 5px; margin-right: 9px; flex: 0 0 auto; border-radius: 50%;
+    background: var(--stage-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--stage-color) 9%, transparent); }
+  .action-item .action-arrow { width: 15px; height: 15px; margin-left: auto; opacity: .5; fill: none; stroke: currentColor;
+    stroke-width: 1.8; transition: transform .2s ease, opacity .2s ease; }
+  .action-item:hover { border-color: color-mix(in srgb, var(--stage-color) 26%, #dfe4ee); color: #202a40;
+    background: color-mix(in srgb, var(--stage-color) 6%, #fff); box-shadow: 0 5px 14px rgba(39, 51, 91, .06); }
+  .action-item:hover .action-arrow { opacity: .85; transform: translateX(2px); }
+  .action-item:active { background: color-mix(in srgb, var(--stage-color) 10%, #fff); }
+  .action-item:focus-visible { outline: 3px solid rgba(91, 108, 245, .28); outline-offset: 2px; }
+  /* 未点亮功能：不可点击，仅占位告知 */
+  .action-item.is-todo { color: #98a2b3; background: #f6f7fa; cursor: not-allowed; }
+  .action-item.is-todo::before { background: #c6cdd9; box-shadow: 0 0 0 3px rgba(198, 205, 217, .16); }
+  .action-item.is-todo:hover { border-color: transparent; color: #98a2b3; background: #f6f7fa; box-shadow: none; }
+  .todo-flag { margin-left: auto; padding: 3px 9px; border: 1px solid #e3e8f0; border-radius: 999px;
+    color: #8b95a7; background: #fff; font-size: 10.5px; font-weight: 700; }
+
+  .flow-connector { position: relative; align-self: start; height: 74px; }
+  .flow-connector::before { content: ""; position: absolute; top: 50%; left: 2px; right: 2px; border-top: 1px dashed #9fb0ff; }
+  .connector-dot { position: absolute; top: calc(50% - 7px); left: calc(50% - 7px); display: grid; place-items: center;
+    width: 14px; height: 14px; border: 1px solid #7f94ff; border-radius: 50%; color: #647af2; background: #f7f8ff;
+    box-shadow: 0 0 0 4px #f5f7fb; }
+  .connector-dot svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+  @keyframes stage-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 1280px) {
+    .page-wrap { padding: 20px 20px 40px; }
+    .workflow { grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr) 24px minmax(0, 1fr); }
+    .stage-tag { min-width: 50px; gap: 5px; padding-inline: 8px; }
+    .stage-tag-label { display: none; }
+  }
+  @media (max-width: 1100px) {
+    .workflow { grid-template-columns: 1fr; }
+    .flow-connector { width: 100%; height: 32px; }
+    .flow-connector::before { top: 2px; bottom: 2px; left: 50%; right: auto; border-top: 0; border-left: 1px dashed #9fb0ff; }
+  }
+  @media (max-width: 600px) {
+    body { background: #f5f7fb; }
+    .page-wrap { padding: 12px 12px 28px; }
+    .hero { min-height: 0; margin-bottom: 12px; padding: 20px 18px; border-radius: 14px; }
+    .hero h1 { font-size: 20px; }
+    .stage-card { border-radius: 13px; }
+    .stage-head { min-height: 78px; padding: 13px 12px; }
+    .stage-tag { min-width: 76px; gap: 5px; margin: -13px -12px 0 0; padding: 8px; }
+    .stage-body { padding: 13px 12px 15px; }
+    .action-item { min-height: 46px; font-size: 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<main class="page-wrap">
+  <script>
+    if (window.parent) { window.parent.postMessage({type:'breadcrumb', text:'售后挽单 <span>/</span> 售后挽单助手'}, '*'); }
+  </script>
+
+  <section class="hero" aria-labelledby="pageTitle">
+    <div class="hero-copy">
+      <div class="eyebrow">AFTER-SALES RETENTION</div>
+      <h1 id="pageTitle">售后挽单助手</h1>
+    </div>
+  </section>
+
+  <section class="workflow" id="workflow" aria-label="数据准备、策略规则、方案生成、数据监控四阶段工作流"></section>
+</main>
+
+<script>
+function esc(s) {
+  if (s === null || s === undefined) return '';
+  var d = document.createElement('div'); d.textContent = String(s); return d.innerHTML;
+}
+function openTab(page, title, ev) {
+  if (ev && ev.preventDefault) ev.preventDefault();
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  // 页面通常运行在 index.html 的 iframe 中，交给顶层工作台创建/激活页签，避免刷新当前 iframe。
+  if (window.top && window.top !== window) {
+    window.top.postMessage({type:'openTab', page:page, title:title}, '*');
+  } else {
+    // 独立预览时才使用普通导航（带时间戳避免命中旧版 HTML）；正式工作台不会走到这里。
+    var u = new URL(page.replace('pages/store-engine/', ''), document.baseURI);
+    u.search += (u.search ? '&' : '?') + 'v=' + Date.now();
+    location.assign(u.href);
+  }
+}
+/* ===== 阶段配置：卡内列菜单名称（全景图样式），整卡点击进入主菜单 ===== */
+var STAGES = [
+  {
+    no: '1', color: '#5b6cf5', soft: '#eef0ff', title: '数据准备', cat: '商品范围',
+    icon: '<svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2-1.73z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+    page: 'pages/store-engine/wd-sku-label.html', tab: '挽单商品池',
+    items: [
+      { name: '商品候选池', page: 'pages/store-engine/wd-candidate-pool.html' },
+      { name: '挽单商品池', page: 'pages/store-engine/wd-sku-label.html' }
+    ]
+  },
+  {
+    no: '2', color: '#8b6be8', soft: '#f2edff', title: '策略规则', cat: '判定规则',
+    icon: '<svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
+    page: 'pages/store-engine/wd-tag-rule.html', tab: '商品判定策略',
+    items: [
+      { name: '商品判定策略', page: 'pages/store-engine/wd-tag-rule.html' },
+      { name: '策略执行记录', page: 'pages/store-engine/wd-tag-rule.html?tab=runs' }
+    ]
+  },
+  {
+    no: '3', color: '#20a9df', soft: '#eaf8fd', title: '方案生成', cat: '方案生成',
+    icon: '<svg viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+    page: 'pages/store-engine/wd-strategy.html', tab: '挽单方案',
+    items: [
+      { name: '挽单方案', page: 'pages/store-engine/wd-strategy.html' }
+    ]
+  },
+  {
+    no: '4', color: '#059669', soft: '#ecfdf5', title: '数据监控', cat: '平台执行',
+    icon: '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/><path d="M9 12l2 2 4-4"/></svg>',
+    items: [
+      { name: '退货挽单看板', todo: true }
+    ]
+  }
+];
+
+function renderWorkflow() {
+  var html = '';
+  STAGES.forEach(function (st, i) {
+    if (i) html += '<div class="flow-connector" aria-hidden="true"><span class="connector-dot"><svg viewBox="0 0 12 12"><path d="m4 2 4 4-4 4"/></svg></span></div>';
+    // 卡内仍有可进入的菜单时整卡才可点；全部规划中时仅去掉跳转，卡片保持点亮
+    var live = st.items.some(function (it) { return !it.todo; });
+    var list = st.items.map(function (it) {
+      if (it.todo) {
+        return '<button class="action-item is-todo" type="button" disabled aria-disabled="true">'
+          + esc(it.name) + '<span class="todo-flag">规划中</span></button>';
+      }
+      return '<button class="action-item" type="button" onclick="openTab(\'' + it.page + '\',\'' + esc(it.name) + '\',event)">'
+        + esc(it.name) + '<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>';
+    }).join('');
+    html += '<article class="stage-card' + (live ? ' clickable' : '') + '"'
+      + (live ? ' role="link" tabindex="0" aria-label="进入' + esc(st.tab) + '"' : '')
+      + ' style="--stage-color:' + st.color + ';--stage-soft:' + st.soft + ';"'
+      + (live ? ' onclick="openTab(\'' + st.page + '\',\'' + esc(st.tab) + '\',event)"'
+        + ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openTab(\'' + st.page + '\',\'' + esc(st.tab) + '\',event)}"' : '') + '>'
+      + '<header class="stage-head"><span class="stage-number">' + st.no + '</span>'
+      + '<div class="stage-title"><h2>' + esc(st.title) + '</h2></div>'
+      + '<span class="stage-tag"><span class="stage-tag-label">' + esc(st.cat) + '</span></span>'
+      + '</header><div class="stage-body"><section class="function-group">'
+      + '<h3 class="group-title"><span class="group-icon">' + st.icon + '</span>' + esc(st.title) + '</h3>'
+      + '<div class="action-list">' + list + '</div>'
+      + '</section></div></article>';
+  });
+  document.getElementById('workflow').innerHTML = html;
+}
+renderWorkflow();
+</script>
+</body>
+</html>

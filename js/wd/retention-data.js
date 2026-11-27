@@ -4,8 +4,6 @@ var WD = (function () {
 
   // ===== 基础字典 =====
   var WEEK = '2026W44';
-  var VERSION = 'v2026W44-01';
-  var PREV_VERSION = 'v2026W43-01';
 
   var BRANDS = ['森马', '巴拉', '马卡乐'];
 
@@ -52,19 +50,6 @@ var WD = (function () {
     N2: { text: 'N2 异常先排查', cls: 'cancelled' },
     O: { text: 'O 样本不足', cls: 'running' }
   };
-
-  // ===== C5 门检清单（§6） =====
-  var GUARDS = [
-    { id: 'G1', name: '档位区间互斥且无缝覆盖', rule: '全量款命中数 = 1', action: '阻断发布', result: 'PASS', detail: '3 档区间已修订完成，1,286 款命中数均为 1' },
-    { id: 'G2', name: '补偿上限不超平台上限', rule: 'spending_cap ≤ cap_band', action: '阻断发布', result: 'PASS', detail: '22 条策略全部满足带下界保守值' },
-    { id: 'G3', name: '同一平台商品仅属一条启用策略', rule: '跨品牌/跨档/跨带全局查', action: '阻断发布', result: 'DIFF', detail: '发现 2 个商品同时挂在存量 legacy 方案与本期策略上' },
-    { id: 'G4', name: '单周商品变更幅度 ≤ 30%', rule: '|Δ| / 上周集合', action: '转人工确认', result: 'WARN', detail: '森马 YM 档变更 34.6%，需人工确认基准是否抖动' },
-    { id: 'G5', name: '回读 item_list_hash 一致', rule: '无 MISSING / EXTRA_IN_PLATFORM', action: '置 VERIFY_FAILED 并冻结下周发布', result: 'DIFF', detail: 'WD20261026005 回读少 1 个商品 ID' },
-    { id: 'G6', name: '引用售后原因均可选', rule: 'reason_code.is_selectable = true', action: '自动 DISABLED + 告警', result: 'PASS', detail: '品质类 13 项已下线，策略未引用' },
-    { id: 'G7', name: '剔挽口径可用', rule: 'retention_success_cnt 缺失或占比 > 30%', action: '冻结档位、沿用上期', result: 'PASS', detail: '挽单成功回流占申请数 12.4%，口径可用' },
-    { id: 'G8', name: 'Σ daily_budget ≤ 预算', rule: '按实验组→高档→高价带截断', action: '截断启用清单', result: 'PASS', detail: '合计日预算 41,800 元 / 预算 50,000 元' },
-    { id: 'G9', name: '连续 3 天零下发', rule: 'deliver_cnt = 0', action: '告警 + 三因诊断（不下线）', result: 'WARN', detail: '3 条启用策略命中，详见效果页零下发诊断' }
-  ];
 
   // ===== strategy（§3.5）=====
   // 方案不再手填种子：由下方 generatePlans() 按挽单商品池「店铺 × 分档」正推生成，
@@ -113,69 +98,6 @@ var WD = (function () {
     ADJUST_PRIORITY: { text: '调优先级', cls: 'running' },
     OFFLINE: { text: '下线方案', cls: 'cancelled' }
   };
-
-  // ===== consistency_check（G5 回读 diff） =====
-  var CHECKS = [
-    { batch: 'IMP-20261028-01', strategyId: 'WD20261026007', physicalId: 'PH-007-1', type: 'ITEM_HASH', expected: 'a91f…c03（174 项）', actual: '7be2…14d（173 项）', result: 'DIFF', severity: '高', at: '2026-10-28 10:00' },
-    { batch: 'IMP-20261028-01', strategyId: 'WD20261026007', physicalId: 'PH-007-1', type: 'MISSING_IN_PLATFORM', expected: 'DY_3829107755', actual: '—', result: 'MISSING_IN_PLATFORM', severity: '高', at: '2026-10-28 10:00' },
-    { batch: 'IMP-20261028-01', strategyId: 'WD20261020001', physicalId: 'PH-LGC-3', type: 'DUP_ITEM', expected: 'DY_5512098331 仅属 1 条策略', actual: '同时挂在 legacy 与 WD20261026002', result: 'DIFF', severity: '高', at: '2026-10-28 10:00' },
-    { batch: 'IMP-20261028-01', strategyId: 'WD20261020001', physicalId: 'PH-LGC-5', type: 'EXTRA_IN_PLATFORM', expected: '本系统无该方案', actual: '平台存在「品质挽单-统一10元」（启用中）', result: 'EXTRA_IN_PLATFORM', severity: '极高', at: '2026-10-28 10:00' },
-    { batch: 'IMP-20261028-01', strategyId: 'WD20261026005', physicalId: 'PH-005-1', type: 'SPENDING', expected: '15.00 元 / 8%', actual: '15.00 元 / 8%', result: 'PASS', severity: '—', at: '2026-10-28 10:00' },
-    { batch: 'IMP-20261028-01', strategyId: 'WD20261026002', physicalId: 'PH-002-1', type: 'PRIORITY', expected: '20', actual: '20', result: 'PASS', severity: '—', at: '2026-10-28 10:00' }
-  ];
-
-  // ===== 变更 diff（§5.4 / P4） =====
-  var DIFFS = {
-    created: [
-      { key: '巴拉 · YH · 100-200元', strategyId: 'WD20261026004', items: 486, physical: 5, cap: 16.8, ratio: 12, priority: 15, note: '新建（上周无此业务主键）' },
-      { key: '马卡乐 · L · 200-400元', strategyId: 'WD20261026009', items: 31, physical: 1, cap: 8.0, ratio: 5, priority: 45, note: '新建（滞回后首次进池）' }
-    ],
-    updated: [
-      { key: '森马 · YM · 100-200元', strategyId: 'WD20261026002', items: 342, physical: 4, cap: 15.0, ratio: 8, priority: 20, note: '商品清单 +46 / -12，补偿与优先级不变' },
-      { key: '巴拉 · YM · 200-400元', strategyId: 'WD20261026005', items: 97, physical: 1, cap: 15.0, ratio: 8, priority: 25, note: '补偿 12 → 15 元（UPDATE_SPENDING）' },
-      { key: '森马 · L · 50-100元', strategyId: 'WD20261026003', items: 205, physical: 3, cap: 5.0, ratio: 5, priority: 30, note: '优先级 35 → 30（ADJUST_PRIORITY）' }
-    ],
-    offlined: [
-      { key: '森马 · L · 100-200元', strategyId: 'WD20261019014', items: 58, physical: 1, cap: 5.0, ratio: 5, priority: 38, note: '业务主键消失：本带全部款出池' }
-    ],
-    skipped: [
-      { key: '马卡乐 · YM · 50-100元', reason: 'CAP_TOO_SMALL', detail: 'spending_cap 4.90 元 < MIN_FEELING 5 元，不生成策略', strategyId: 'WD20261026008' },
-      { key: '森马 · YH · 50-100元', reason: 'TIER_DEGENERATED', detail: '与相邻低档同带 cap 相同（12.4 元），已合并档位并告警', strategyId: '—' },
-      { key: '巴拉 · 4 款', reason: 'NO_PLATFORM_ITEM', detail: '未建立款↔平台商品映射，跳过并出告警', strategyId: '—' }
-    ]
-  };
-
-  // ===== 效果回流（P7，R3：不提供平台 ROI） =====
-  var EFFECT_GROUPS = [
-    { group: 'A_model', name: 'A 组 · 本系统模型策略', deliver: 18420, accept: 6218, rate: 33.8, recovered: 486200, spending: 71350, net: null },
-    { group: 'B_platform', name: 'B 组 · 平台默认托管对照', deliver: 9130, accept: 2410, rate: 26.4, recovered: 168400, spending: 33680, net: null },
-    { group: 'NONE', name: '未分组 / 存量 legacy', deliver: 5240, accept: 1102, rate: 21.0, recovered: 71800, spending: 18940, net: null }
-  ];
-
-  var EFFECT_TREND = [
-    { date: '10-22', deliver: 2410, accept: 812, recovered: 61200, spending: 8930 },
-    { date: '10-23', deliver: 2680, accept: 902, recovered: 68400, spending: 9840 },
-    { date: '10-24', deliver: 2290, accept: 741, recovered: 56100, spending: 8120 },
-    { date: '10-25', deliver: 3120, accept: 1063, recovered: 82400, spending: 11980 },
-    { date: '10-26', deliver: 3480, accept: 1204, recovered: 94600, spending: 13420 },
-    { date: '10-27', deliver: 2960, accept: 986, recovered: 76800, spending: 10850 },
-    { date: '10-28', deliver: 1600, accept: 512, recovered: 39200, spending: 5600 }
-  ];
-
-  var EFFECT_DRILL = [
-    { dim: '森马 / YH / 200-400元', strategyId: 'WD20261026001', group: 'A_model', deliver: 6420, accept: 2380, rate: 37.1, recovered: 198400, spending: 24100, reReturn: 118 },
-    { dim: '森马 / YM / 100-200元', strategyId: 'WD20261026002', group: 'A_model', deliver: 5210, accept: 1742, rate: 33.4, recovered: 126800, spending: 18300, reReturn: 96 },
-    { dim: '巴拉 / YH / 100-200元', strategyId: 'WD20261026004', group: 'A_model', deliver: 4080, accept: 1266, rate: 31.0, recovered: 96200, spending: 14900, reReturn: 71 },
-    { dim: '森马 / L / 50-100元', strategyId: 'WD20261026003', group: 'B_platform', deliver: 2130, accept: 512, rate: 24.0, recovered: 21400, spending: 6080, reReturn: 38 },
-    { dim: '巴拉 / L / 50-100元', strategyId: 'WD20261026006', group: 'B_platform', deliver: 0, accept: 0, rate: 0, recovered: 0, spending: 0, reReturn: 0 },
-    { dim: '森马 / 全店（存量）', strategyId: 'WD20261020001', group: 'NONE', deliver: 5240, accept: 1102, rate: 21.0, recovered: 71800, spending: 18940, reReturn: 164 }
-  ];
-
-  var ZERO_DELIVER = [
-    { strategyId: 'WD20261026006', name: 'WD-巴拉-L-50-100', days: 4, causes: ['引用的商品品质类原因已于 2026-08-05 下线（G6 已复检）', '被高优先级 legacy 方案遮蔽（优先级 99 > 本策略 35）'], suggest: '重设优先级并改挂可选原因' },
-    { strategyId: 'WD20261026009', name: 'WD-马卡乐-L-200-400', days: 3, causes: ['策略已人工 DISABLED，本周不再下发'], suggest: '预算释放后重新启用' },
-    { strategyId: 'WD20261026003', name: 'WD-森马-L-50-100', days: 3, causes: ['价格带 50-100 元下 cap 5 元触及平台带内比例上限，下发被静默压量'], suggest: '若需有感补偿，应先砍网格维度（§14）' }
-  ];
 
   // ===== 规则配置（P6） =====
   var RULES = {
@@ -230,58 +152,16 @@ var WD = (function () {
     split: { maxItems: 100, key: 'category', note: 'T1 实测未回前保守取 100；实测回来只改本配置，不改表结构' }
   };
 
-  // ===== RBAC（§2） =====
-  var RBAC = [
-    { role: '业务运营（品牌/渠道）', can: '白名单增删、圈款阈值、价格带开关、生成新版本、创建同步工单', cannot: '改档补偿金额、改预算' },
-    { role: '财务/毛利负责人', can: '档位毛利率区间、目标补偿额、日/周预算', cannot: '改白名单' },
-    { role: '配置执行员', can: '领取同步工单、回填平台方案 ID、导入平台清单', cannot: '改任何规则' },
-    { role: '数据分析', can: '查看/导出、维护基准表与效果回流、实验分组', cannot: '发布策略' },
-    { role: '系统管理员', can: '权限、字典（售后原因/价格带上限）、调度与告警订阅', cannot: '修改业务规则参数' },
-    { role: '只读观察者（管理层）', can: '总览看板', cannot: '其余全部' }
-  ];
-
-  // ===== 调度 J1~J8（§4） =====
-  var JOBS = [
-    { code: 'J1', name: '指标快照生成', freq: '周一 02:00', key: 'snapshot_week', last: '2026-10-26 02:00', result: '成功', cost: '8m12s', status: 'SUCCESS', fail: '延迟重试 4 次（每 2h），08:00 仍缺则不生成新版本并告警' },
-    { code: 'J2', name: '品类基准计算', freq: '周一 03:00', key: 'snapshot_week', last: '2026-10-26 03:00', result: '成功', cost: '3m40s', status: 'SUCCESS', fail: '同上；样本款数 < 30 标记不可用并触发全店分位退化' },
-    { code: 'J3', name: '打档 + 策略生成', freq: '周一 04:00', key: 'week + ruleVer + tierVer', last: '2026-10-26 04:00', result: '成功', cost: '12m26s', status: 'SUCCESS', fail: '重跑覆盖式，保留 version 血缘' },
-    { code: 'J4', name: '门检', freq: '随 J3', key: '同上', last: '2026-10-26 04:12', result: 'G3/G4 阻断', cost: '1m08s', status: 'BLOCKED', fail: '阻断，置 GUARD_BLOCKED，不发工单' },
-    { code: 'J5', name: '回读校验', freq: '周三 10:00 + 手动', key: 'import_batch', last: '2026-10-28 10:00', result: '1 条不一致', cost: '0m52s', status: 'WARN', fail: 'VERIFY_FAILED + 告警 + 冻结下周发布' },
-    { code: 'J6', name: '零下发扫描', freq: '每日 09:00', key: 'stat_date', last: '2026-10-28 09:00', result: '3 条命中', cost: '0m18s', status: 'WARN', fail: '告警并给三因诊断' },
-    { code: 'J7', name: '效果回流导入', freq: '日/周', key: 'stat_date + scheme_ext_id', last: '2026-10-28 08:30', result: '成功', cost: '1m02s', status: 'SUCCESS', fail: '重复导入 upsert 覆盖并留 source 轨迹' },
-    { code: 'J8', name: '版本归档', freq: '月', key: '—', last: '2026-10-01 03:30', result: '成功', cost: '2m14s', status: 'SUCCESS', fail: '仅归档 RETIRED 与 12 周前快照' }
-  ];
-
-  var ALERTS = [
-    { obj: 'G3 一致性', level: '阻断', msg: '2 个商品同时挂在 legacy 与本期策略，发布被拦截', at: '2026-10-26 04:12', sub: '业务运营, 系统管理员' },
-    { obj: 'G5 回读', level: '阻断', msg: 'WD20261026005 item_list_hash 不一致，下周发布已冻结', at: '2026-10-28 10:00', sub: '配置执行员, 业务运营' },
-    { obj: 'G6 原因下线', level: '重要', msg: '存量 legacy 方案引用已下线品质类原因，自动 DISABLED', at: '2026-10-27 11:00', sub: '系统管理员' },
-    { obj: 'G9 零下发', level: '重要', msg: '3 条启用策略连续 ≥3 天零下发，已生成三因诊断', at: '2026-10-28 09:00', sub: '业务运营, 数据分析' },
-    { obj: '工单堆积', level: '重要', msg: '待领取工单 4 张，堆积时长 26h（采纳度仪表）', at: '2026-10-28 12:00', sub: '配置执行员' },
-    { obj: 'TIER_DEGENERATED', level: '提示', msg: '巴拉 L/YM 在 50-100 元带补偿同值，已合并档位', at: '2026-10-26 04:15', sub: '财务/毛利负责人' }
-  ];
-
-  // ===== P1 总览聚合 =====
+  // ===== 批处理时间戳（工作台批次条） =====
   var OVERVIEW = {
-    week: WEEK,
-    version: VERSION,
-    prevVersion: PREV_VERSION,
     generatedAt: '2026-10-26 04:12',
-    checkedAt: '2026-10-28 10:00',
-    snapshotSku: 1286,
-    poolSku: 742,
-    platformItems: 8214,
-    pendingTasks: 4,
-    taskBacklogHours: 26,
-    lastEffect: { rate: 31.2, recovered: 486200, spending: 71350, deliver: 18420 },
-    adoptTrend: +2.4,
-    recoverTrend: +8.6,
-    spendTrend: -3.1,
-    deliverTrend: +5.2
+    checkedAt: '2026-10-28 10:00'
   };
 
   // ===== 挽单商品池补充指标（大数据侧算好后回流的实付分位与本周动态） =====
   // paidP50 是价格带切分的唯一依据（§5.3：用平均值会把带切错）；change 为池子本周进出动态
+  // 存量样本的创建时间确定性归属历史批次（同一款永远得到同一时间）
+  var SKU_CREATE_DATES = ['2026-10-05 04:12', '2026-10-12 04:12', '2026-10-19 04:12'];
   var SKU_EXTRA = {
     'SN-26A-1001': { paidP25: 219, paidP50: 268, paidP75: 349, change: '维持' },
     'SN-26A-1002': { paidP25: 128, paidP50: 156, paidP75: 188, change: '维持' },
@@ -333,6 +213,9 @@ var WD = (function () {
     r.paidP50 = r.paidP50 || ex.paidP50 || 0;
     r.paidP75 = r.paidP75 || ex.paidP75 || 0;
     r.change = r.change || ex.change || '维持';
+    // 创建/更新时间：创建时间缺失时确定性归属历史批次（人工补录自带），更新时间统一取本批生成时间
+    if (!r.createdAt) r.createdAt = SKU_CREATE_DATES[(r.sku.charCodeAt(r.sku.length - 1) + (r.shopCode || '').length) % SKU_CREATE_DATES.length];
+    if (!r.updatedAt) r.updatedAt = OVERVIEW.generatedAt;
     if (r.retDone === undefined || r.retDone === null) r.retDone = Math.round(r.retApply * 0.92);
     var b = r.paidP50 ? pickBand(r.paidP50) : null;
     r.band = b ? b.label : '';
@@ -597,7 +480,7 @@ var WD = (function () {
       src: 'normal', prev: 'O', prevTier: '', hyst: false, skip: input.hasMapping === false ? 'NO_PLATFORM_ITEM' : '',
       paidP50: Number(input.paidP50) || 0, manual: true, manualReason: j.reason,
       remark: input.remark || '', judgeSteps: j.steps,
-      createdAt: nowMinute(), createdBy: '当前用户（业务运营）'
+      createdAt: nowMinute(), updatedAt: nowMinute(), createdBy: '当前用户（业务运营）'
     };
     deriveSku(row);
     applyShopRule(row);
@@ -1060,7 +943,7 @@ var WD = (function () {
   // 重试：重新下发本批次回读失败的方案，成功则翻转方案状态（与方案列表页同源）
   function retryRun(runId) {
     var run = tagRunById(runId);
-    if (!run) return { ok: false, msg: '未找到该执行记录' };
+    if (!run) return { ok: false, msg: '未找到该策略执行记录' };
     if (!run.latest) return { ok: false, msg: '仅本批次可重试' };
     if (!run.failCnt) return { ok: false, msg: '本批次没有需要同步的方案' };
     var fixed = 0, now = runNowStr();
@@ -1484,13 +1367,11 @@ var WD = (function () {
   initPlans();
 
   return {
-    WEEK: WEEK, VERSION: VERSION, PREV_VERSION: PREV_VERSION,
+    WEEK: WEEK,
     BRANDS: BRANDS, TIERS: TIERS, BANDS: BANDS,
     STRATEGY_STATUS: STRATEGY_STATUS, LABELS: LABELS, TASK_STATUS: TASK_STATUS, ACTIONS: ACTIONS,
-    GUARDS: GUARDS, STRATEGIES: STRATEGIES, SKU_LABELS: SKU_LABELS, POOL: POOL, POOL_TAG: POOL_TAG, SYNC_TASKS: SYNC_TASKS,
-    CHECKS: CHECKS, DIFFS: DIFFS,
-    EFFECT_GROUPS: EFFECT_GROUPS, EFFECT_TREND: EFFECT_TREND, EFFECT_DRILL: EFFECT_DRILL, ZERO_DELIVER: ZERO_DELIVER,
-    RULES: RULES, RBAC: RBAC, JOBS: JOBS, ALERTS: ALERTS, OVERVIEW: OVERVIEW,
+    STRATEGIES: STRATEGIES, SKU_LABELS: SKU_LABELS, POOL: POOL, POOL_TAG: POOL_TAG, SYNC_TASKS: SYNC_TASKS,
+    RULES: RULES, OVERVIEW: OVERVIEW,
     PRICE_BANDS: PRICE_BANDS, BAND_SAFETY: BAND_SAFETY, planOf: planOf, bandRange: bandRange,
     shopByBrand: shopByBrand, deriveSchemeId: deriveSchemeId,
     PLAN_STATUS: PLAN_STATUS, PLAN_SYNC_STATUS: PLAN_SYNC_STATUS, syncStatusOf: syncStatusOf, syncFailReason: syncFailReason, initPlans: initPlans,

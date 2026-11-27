@@ -189,11 +189,10 @@ def fig_judge():
 # ============ 图3 挽单商品池页面示意 ============
 def fig_pool():
     im, d = canvas(1600, 1000, '页面示意 · 挽单商品池（wd-sku-label.html）', '布局示意图，非真实截图')
-    rr(d, [40, 100, 1560, 178], 10, C['white'], C['border'], 2)
-    d.rectangle([40, 100, 46, 178], fill=C['primary'])
-    txt(d, 66, 124, '数据周期 2026W44 ｜ 下次更新 2026-11-02 02:00（下周一凌晨）', 19, C['sub'], False, 'lm')
-    txt(d, 66, 152, '判定与挽单以「店铺 × 款」为粒度：同款下各平台商品（色码）共享同一结论与分档。', 14, C['muted'], False, 'lm')
-    btn(d, 1210, 119, '商品判定策略'); btn(d, 1380, 119, '手动补跑本周')
+    rr(d, [40, 100, 1560, 164], 10, C['white'], C['border'], 2)
+    d.rectangle([40, 100, 46, 164], fill=C['primary'])
+    txt(d, 66, 132, '数据周期 2026W44 ｜ 下次更新 2026-11-02 02:00（下周一凌晨）', 19, C['sub'], False, 'lm')
+    btn(d, 1210, 112, '商品判定策略'); btn(d, 1380, 112, '手动补跑本周')
     kpis = [('挽单商品', '742', '本表 8 款', C['primary'], True), ('不挽商品', '544', '本表 8 款', C['muted'], False),
             ('本周转入', '96', '不挽 → 挽单', C['green'], False), ('本周转出', '132', '挽单 → 不挽', C['amber'], False)]
     x = 40
@@ -367,7 +366,7 @@ def fig_plan_detail():
 
 # ============ 图7 策略分档规则与执行记录示意 ============
 def fig_strategy():
-    im, d = canvas(1600, 980, '页面示意 · 商品判定策略：分档规则 与 执行记录抽屉', '布局示意图，非真实截图')
+    im, d = canvas(1600, 980, '页面示意 · 商品判定策略：分档规则 与 策略执行记录抽屉', '布局示意图，非真实截图')
     # 左：分档规则
     rr(d, [40, 110, 800, 640], 12, C['white'], C['border'], 2)
     txt(d, 66, 136, '分档规则（策略明细页 · 只定档，不定是否挽单）', 21, C['ink'], True)
@@ -385,10 +384,10 @@ def fig_strategy():
     txt(d, 86, y + 136, '（低档 1 / 中档 1 / 高档 1），逐行明细见挽单商品池。', 16, '#3f4a9e')
     txt(d, 66, y + 196, '退款口径：按订单实付金额 refundRate%，单笔最高 maxRefund 元；', 16, C['muted'])
     txt(d, 66, y + 226, '该口径直接作为挽单方案的「协商部分退款规则」。', 16, C['muted'])
-    # 右：执行记录抽屉
+    # 右：策略执行记录抽屉
     rr(d, [840, 110, 1560, 930], 12, C['white'], C['border'], 2)
     d.rectangle([840, 110, 1560, 176], fill=C['indigo_bg'])
-    txt(d, 866, 132, '执行记录 · 2026W44（本批次）', 21, C['ink'], True)
+    txt(d, 866, 132, '策略执行记录 · 2026W44（本批次）', 21, C['ink'], True)
     txt(d, 866, 156, 'PD20260818001 森马旗舰店挽单判定策略 · DY-S001', 15, C['muted'])
     kpis = [('覆盖款数', '620'), ('进池款数', '3'), ('未进池', '2'), ('生成方案', '3'), ('同步成功', '2'), ('同步失败', '0')]
     xx = 866
@@ -415,6 +414,98 @@ def fig_strategy():
     btn(d, 1180, y2 + 214, '回滚本批次'); btn(d, 1330, y2 + 214, '重试全部失败', True, 200)
     save(im, 'fig_strategy.png')
 
+# ============ 图8 售后挽单助手（纯菜单入口）示意 ============
+def fig_hub():
+    im, d = canvas(1600, 680, '页面示意 · 售后挽单助手（wd-workflow.html）', '单一菜单入口 · 不展示任何数据')
+    # hero
+    rr(d, [40, 106, 1560, 208], 14, C['white'], C['indigo_bd'], 2)
+    txt(d, 70, 134, 'AFTER-SALES RETENTION', 13, C['primary'], True)
+    txt(d, 70, 162, '售后挽单助手', 26, C['ink'], True)
+    txt(d, 40, 238, '四个阶段按业务流程排列，卡内列出该阶段下的菜单名称；点击整张卡片进入该阶段主菜单（本页不展示任何数据）', 15, C['ink'], True)
+    cards = [
+        ('01', '数据准备', '商品范围', C['primary'], C['indigo_bg'], C['indigo_bd'], ['商品候选池', '挽单商品池'], []),
+        ('02', '策略规则', '判定规则', '#8b6be8', '#f2edff', '#ddd0fb', ['商品判定策略', '策略执行记录'], []),
+        ('03', '方案生成', '补偿方案', '#20a9df', '#eaf8fd', '#bfe9f8', ['挽单方案'], []),
+        ('04', '数据监控', '平台执行', C['green'], C['green_bg'], C['green_bd'], ['退货挽单看板'], ['退货挽单看板']),
+    ]
+    x, y, w, h = 40, 264, 356, 260
+    for i, (no, title, cat, fg, bg, bd, items, todo) in enumerate(cards):
+        rr(d, [x, y, x + w, y + h], 14, C['white'], C['border'], 2)
+        d.rectangle([x + 14, y, x + w - 14, y + 4], fill=fg)
+        rr(d, [x + 16, y + 20, x + 44, y + 44], 7, bg, bd, 1)
+        txt(d, x + 30, y + 32, no, 14, fg, True, 'mm')
+        txt(d, x + 54, y + 32, title, 17, C['ink'], True, 'lm')
+        ctw = tw(cat, 12, True) + 20
+        rr(d, [x + w - 16 - ctw, y + 20, x + w - 16, y + 44], 12, bg, bd, 1)
+        txt(d, x + w - 16 - ctw / 2, y + 32, cat, 12, fg, True, 'mm')
+        d.line([x + 16, y + 58, x + w - 16, y + 58], fill=C['border'], width=1)
+        rr(d, [x + 16, y + 74, x + 36, y + 94], 6, bg, bd, 1)
+        txt(d, x + 26, y + 84, '■', 10, fg, True, 'mm')
+        txt(d, x + 44, y + 84, title, 14, '#384255', True, 'lm')
+        iy = y + 106
+        for name in items:
+            gray = name in todo
+            rr(d, [x + 30, iy, x + w - 16, iy + 52], 9, '#f6f7fa' if gray else '#f7f8fb',
+               C['border'] if gray else None, 1)
+            d.ellipse([x + 44, iy + 21, x + 52, iy + 29], fill='#c6cdd9' if gray else fg)
+            txt(d, x + 64, iy + 26, name, 15, C['faint'] if gray else '#30394c', True, 'lm')
+            if gray:
+                s = '规划中'
+                sw = tw(s, 12, True) + 18
+                rr(d, [x + w - 26 - sw, iy + 13, x + w - 26, iy + 39], 13, C['white'], C['border'], 1)
+                txt(d, x + w - 26 - sw / 2, iy + 26, s, 12, C['muted'], True, 'mm')
+            else:
+                txt(d, x + w - 32, iy + 26, '›', 20, fg, True, 'mm')
+            iy += 62
+        if i < len(cards) - 1:
+            cx = x + w
+            d.line([cx + 4, y + h / 2, cx + 26, y + h / 2], fill=C['indigo_bd'], width=2)
+            arrow(d, cx + 18, y + h / 2, cx + 30, y + h / 2, C['indigo_bd'], 2, 7)
+            d.ellipse([cx + 9, y + h / 2 - 4, cx + 17, y + h / 2 + 4], fill=C['white'], outline=C['primary'], width=2)
+        x += w + 32
+    rr(d, [40, 552, 1560, 648], 12, C['slate_bg'], C['border'], 2)
+    txt(d, 66, 578, '菜单直达：卡片任意空白处点击进入该阶段主菜单，卡内菜单项点击进入对应子菜单（在工作台中打开为新页签）。', 15, C['sub'])
+    txt(d, 66, 610, '未上线的菜单项置灰不可点击，右侧标「规划中」；若该阶段无可用菜单，整卡也不承载跳转（如数据监控）。', 15, C['sub'])
+    save(im, 'fig_hub.png')
+
+# ============ 图9 商品候选池示意 ============
+def fig_cand():
+    im, d = canvas(1600, 760, '页面示意 · 商品候选池（wd-candidate-pool.html）', '大数据侧款级候选清单 · 10 列')
+    rr(d, [40, 106, 1560, 156], 10, C['white'], C['border'], 2)
+    d.rectangle([40, 106, 44, 156], fill=C['primary'])
+    txt(d, 66, 131, '数据周期 2026W44　样本 16 款　生成时间 2026-10-26 04:12', 15, C['sub'])
+    rr(d, [40, 172, 1560, 244], 10, C['white'], C['border'], 2)
+    fields = [('款号：', '款号/货号', 180), ('店铺：', '全部', 200), ('品牌：', '全部', 160), ('候选资格：', '全部', 180)]
+    fx = 66
+    for lab, ph, wdt in fields:
+        txt(d, fx, 208, lab, 15, C['sub'], False, 'lm')
+        lw = tw(lab, 15)
+        rr(d, [fx + lw + 6, 190, fx + lw + 6 + wdt, 226], 7, C['white'], C['border'], 2)
+        txt(d, fx + lw + 20, 208, ph, 14, C['faint'], False, 'lm')
+        fx += lw + 6 + wdt + 26
+    btn(d, fx, 190, '查询', True, 92)
+    btn(d, fx + 104, 190, '重置', False, 92)
+    btn(d, 40, 264, '导出', False, 110)
+    txt(d, 1560, 284, '共 16 款', 15, C['muted'], False, 'rm')
+    widths = [80, 190, 115, 160, 145, 145, 125, 125, 205, 210]
+    heads = ['序号', '款号', '品牌', '中类', '销售件数', '退货件数', '退货率', '毛利率', '创建时间', '更新时间']
+
+    def row(i, sku, brand, mid, ship, ret, rate, mg, ct):
+        rc = (rate, C['red'], True) if float(rate[:-1]) >= 12 else (rate, C['sub'], False)
+        return [str(i), (sku, C['primary'], True), brand, mid, ship, ret, rc, (mg, C['ink'], True), ct, '2026-10-26 04:12']
+
+    rows = [heads,
+        row(1, 'SN-26A-1001', '森马', '针织上衣', '3,820', '512', '12.5%', '68.4%', '2026-10-19 04:12'),
+        row(2, 'SN-26A-1002', '森马', '牛仔下装', '2,410', '388', '11.8%', '58.2%', '2026-10-05 04:12'),
+        row(3, 'SN-26A-1003', '森马', '外套', '1,620', '96', '6.1%', '61.5%', '2026-10-12 04:12'),
+        row(4, 'SN-26B-2001', '巴拉', '针织上衣', '1,180', '342', '16.6%', '55.0%', '2026-10-19 04:12'),
+        row(5, 'SN-26B-2002', '巴拉', '连衣裙', '2,960', '604', '13.2%', '66.8%', '2026-10-05 04:12'),
+        row(6, 'SN-26B-2003', '巴拉', '婴幼内衣', '540', '21', '4.1%', '52.3%', '2026-10-12 04:12')]
+    y = table(d, 60, 320, widths, rows, 46, size=15)
+    txt(d, 60, y + 26, '· 数据行按 (店铺, 款) 成行，展示经营指标与毛利率；候选资格仅作为查询条件，不作为列展示。', 15, C['muted'])
+    txt(d, 60, y + 56, '· 销售件数为发货口径；退货率 ≥ 12% 红色强调；毛利率按百分数原值展示；导出按当前筛选结果输出，字段与列表一致。', 15, C['muted'])
+    save(im, 'fig_cand.png')
+
 if __name__ == '__main__':
-    fig_flow(); fig_judge(); fig_pool(); fig_import(); fig_plans(); fig_plan_detail(); fig_strategy()
+    fig_flow(); fig_judge(); fig_pool(); fig_import(); fig_plans(); fig_plan_detail(); fig_strategy(); fig_hub(); fig_cand()
     print('ALL FIGURES DONE')
