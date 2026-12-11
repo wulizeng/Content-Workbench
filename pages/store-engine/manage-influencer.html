@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>达人 / 客户KOC 入驻申请</title>
+  <title>达人 / 机构KOC 入驻申请</title>
   <link rel="stylesheet" href="../../css/style.css">
   <style>
     .page-container { min-height: 100vh; background: #f5f7fb; padding: 24px 28px; }
@@ -110,7 +110,7 @@
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
       返回
     </button>
-    <div class="page-title"><span id="pageTitleText">达人 / 客户KOC 入驻申请</span> <span id="dStatus"></span></div>
+    <div class="page-title"><span id="pageTitleText">达人 / 机构KOC 入驻申请</span> <span id="dStatus"></span></div>
     <button class="btn btn-primary" id="btnSubmit" style="display:none;">提交</button>
     <button class="btn" id="btnSave" style="display:none;">保存</button>
   </div>
@@ -118,7 +118,7 @@
   <div id="emptyState" class="panel" style="display:none;">
     <div style="padding:60px 0;text-align:center;color:#94a3b8;font-size:13px;">
       <div style="font-size:15px;font-weight:600;color:#475569;margin-bottom:6px;">未找到该申请</div>
-      <div>请从「客户入驻申请」选择「达人 / 客户KOC」模式后进入本页</div>
+      <div>请从「客户入驻申请」选择「达人 / 机构KOC」模式后进入本页</div>
     </div>
   </div>
 
@@ -216,7 +216,36 @@
     </div>
   </div>
 
-  <style>.ob-modal-overlay[hidden] { display: none !important; }</style>
+  <!-- 品牌规则阅读弹窗：KOC / 机构KOC 当前节点为「签署品牌规则」且未确认时自动弹出，不提供关闭入口（关闭等于未确认） -->
+  <div class="ob-modal-overlay" id="brandRulesModal" hidden style="position:fixed;inset:0;z-index:240;background:rgba(15,23,42,.62);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;">
+    <div class="br-dialog" role="dialog" aria-modal="true" aria-labelledby="brTitle">
+      <div class="br-head">
+        <h3 id="brTitle">品牌规则签署</h3>
+        <span class="br-sub">请完整阅读以下内容后确认</span>
+      </div>
+      <div class="br-body">
+        <iframe id="brFrame" title="品牌规则文档" src="about:blank"></iframe>
+        <div class="br-fallback" id="brFallback" hidden>品牌规则文档暂时无法加载，请联系对接商务获取</div>
+      </div>
+      <div class="br-foot">
+        <button type="button" class="btn btn-primary" id="brConfirmBtn" onclick="submitBrandRulesConfirm()">我已阅读并确认</button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+  .ob-modal-overlay[hidden] { display: none !important; }
+  .br-dialog { width: 880px; max-width: 100%; background: #fff; border-radius: 16px; display: flex; flex-direction: column; max-height: calc(100vh - 48px); overflow: hidden; box-shadow: 0 20px 60px rgba(15,23,42,.25); }
+  .br-head { padding: 18px 22px 12px; border-bottom: 1px solid var(--border); }
+  .br-head h3 { margin: 0; font-size: 17px; font-weight: 700; color: var(--text); }
+  .br-sub { display: block; margin-top: 4px; font-size: 12px; color: #94a3b8; }
+  .br-body { flex: 1; min-height: 0; padding: 12px 22px; }
+  .br-body iframe { width: 100%; height: 58vh; max-height: 100%; min-height: 320px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+  .br-fallback { padding: 48px 16px; text-align: center; font-size: 13px; color: #64748b; background: #f8fafc; border: 1px dashed var(--border); border-radius: 10px; }
+  .br-foot { padding: 12px 22px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+  @media (max-width: 640px) { .br-body iframe { height: 52vh; min-height: 260px; } }
+  @media (max-height: 700px) { .br-body iframe { height: 46vh; min-height: 200px; } }
+  </style>
 
 </div>
 
@@ -459,7 +488,7 @@ document.getElementById('btnSubmit').onclick = function() {
 };
 
 if (window.parent && window.parent !== window) {
-  window.parent.postMessage({ type: 'breadcrumb', text: '店铺管理 <span>/</span> 达人 / 客户KOC 入驻申请' }, '*');
+  window.parent.postMessage({ type: 'breadcrumb', text: '店铺管理 <span>/</span> 达人 / 机构KOC 入驻申请' }, '*');
 }
 
 // ===== 财务字段（参考 default 流程财务信息模块，与 Store.FIELD_DEFS.finance 同源） =====
@@ -610,6 +639,7 @@ function addAccountRow() {
   var list = listAccounts();
   list.push({
     uid: '', nickname: '', cooperationCode: '', bdContact: defaultBdContact(),
+    douyin: '', wechat: '', wechatPhone: '', agency: '',
     uidImageName: '', cooperationCodeImageName: '',
     uidImageUrl: '', cooperationCodeImageUrl: ''
   });
@@ -643,12 +673,16 @@ function renderAccountRows() {
         '<div class="account-head"><span class="account-index">账号 ' + (i + 1) + '</span>' +
         '<button type="button" class="account-remove" onclick="removeAccountRow(' + i + ')">删除</button></div>' +
         '<div class="fin-grid">' +
-        accountText(i, 'uid', '账号UID', row.uid, true) +
+        accountText(i, 'uid', '账号UID', row.uid, false) +
         accountText(i, 'nickname', '账号昵称', row.nickname, true) +
-        accountText(i, 'cooperationCode', '合作码', row.cooperationCode, true) +
+        accountText(i, 'cooperationCode', '合作码', row.cooperationCode, false) +
+        accountText(i, 'douyin', '抖音号', row.douyin, false) +
+        accountText(i, 'wechat', '微信号', row.wechat, false) +
+        accountText(i, 'wechatPhone', '微信绑定手机号', row.wechatPhone, false) +
+        accountText(i, 'agency', '账号运营机构', row.agency, false) +
         accountText(i, 'bdContact', '对接商务', row.bdContact, false) +
-        accountImage(i, 'uid', 'UID 图片', row.uidImageName, row.uidImageUrl, true) +
-        accountImage(i, 'cooperationCode', '合作码图片', row.cooperationCodeImageName, row.cooperationCodeImageUrl, true) +
+        accountImage(i, 'uid', 'UID 图片', row.uidImageName, row.uidImageUrl, false) +
+        accountImage(i, 'cooperationCode', '合作码图片', row.cooperationCodeImageName, row.cooperationCodeImageUrl, false) +
         '</div></div>';
     }).join('');
   }
@@ -706,6 +740,10 @@ function readAccountsFields() {
       uid: val('uid', row.uid),
       nickname: val('nickname', row.nickname),
       cooperationCode: val('cooperationCode', row.cooperationCode),
+      douyin: val('douyin', row.douyin),
+      wechat: val('wechat', row.wechat),
+      wechatPhone: val('wechatPhone', row.wechatPhone),
+      agency: val('agency', row.agency),
       bdContact: val('bdContact', row.bdContact),
       uidImageName: row.uidImageName || '',
       cooperationCodeImageName: row.cooperationCodeImageName || ''
@@ -713,24 +751,80 @@ function readAccountsFields() {
   });
 }
 
-// 提交前校验账号信息录入：UID/昵称/合作码、以及 UID图片与合作码图片均为必填
+// 提交前校验账号信息录入：仅账号昵称必填，其余字段（UID/合作码/抖音号/微信号/微信绑定手机号/对接商务/两张图片）均为非必填
 function validateAccounts(accounts) {
   var list = accounts || [];
   for (var i = 0; i < list.length; i++) {
     var a = list[i] || {};
     var tag = '账号' + (i + 1) + '：';
-    if (!String(a.uid || '').trim()) return tag + '请填写账号UID';
     if (!String(a.nickname || '').trim()) return tag + '请填写账号昵称';
-    if (!String(a.cooperationCode || '').trim()) return tag + '请填写合作码';
-    if (!String(a.uidImageName || '').trim()) return tag + '请上传UID图片';
-    if (!String(a.cooperationCodeImageName || '').trim()) return tag + '请上传合作码图片';
   }
   return '';
+}
+
+// ===== 品牌规则阅读弹窗（KOC / 机构KOC，当前节点为「签署品牌规则」且未确认时弹出） =====
+var BR_LOAD_TIMEOUT = 6000;
+var brLoaded = false;
+var brTimer = null;
+
+function showBrandRulesFallback(show) {
+  var frame = document.getElementById('brFrame');
+  var fallback = document.getElementById('brFallback');
+  if (fallback) fallback.hidden = !show;
+  if (frame) frame.style.display = show ? 'none' : '';
+}
+
+function openBrandRulesModal() {
+  var modal = document.getElementById('brandRulesModal');
+  var frame = document.getElementById('brFrame');
+  if (!modal || !frame) return;
+  modal.hidden = false;
+  brLoaded = false;
+  clearTimeout(brTimer);
+  var url = Store.BRAND_RULES_DOC_URL || '';
+  if (!url) { showBrandRulesFallback(true); return; }
+  showBrandRulesFallback(false);
+  frame.onload = function() {
+    brLoaded = true;
+    showBrandRulesFallback(false);
+    clearTimeout(brTimer);
+  };
+  frame.onerror = function() { showBrandRulesFallback(true); };
+  frame.src = url;
+  brTimer = setTimeout(function() { if (!brLoaded) showBrandRulesFallback(true); }, BR_LOAD_TIMEOUT);
+}
+
+function closeBrandRulesModal() {
+  var modal = document.getElementById('brandRulesModal');
+  if (modal) modal.hidden = true;
+  clearTimeout(brTimer);
+}
+
+function submitBrandRulesConfirm() {
+  if (!app) return;
+  var res = Store.confirmBrandRules(app.id, { operator: operatorName() });
+  if (!res.ok) { showToast(res.error, 'error'); return; }
+  app = res.app;
+  opLogPage = 1;
+  closeBrandRulesModal();
+  render();
+  renderFinanceFields();
+  renderAccountRows();
+  var stages = Store.stagesForApp(app);
+  var curName = (stages[Store.currentStageOf(app) - 1] || {}).name || '';
+  showToast(res.advanced ? ('品牌规则已确认，当前节点：' + curName) : '品牌规则已确认', 'success');
+}
+
+// 每次加载/刷新均判定：未确认且仍停在签署品牌规则节点就再次弹出
+function maybeOpenBrandRulesModal() {
+  if (!app) return;
+  if (Store.needsBrandRulesConfirm(app)) openBrandRulesModal();
 }
 
 render();
 renderFinanceFields();
 renderAccountRows();
+maybeOpenBrandRulesModal();
 </script>
 </body>
 </html>

@@ -30,11 +30,40 @@
     { value: '整店代运营', label: '整店代运营', desc: '整店托管，含商品、供应链与客服', needsBrand: true },
     { value: '达人', label: '达人', desc: '达人主体直接进入供应商与合同流程', needsBrand: true },
     { value: '机构', label: '机构', desc: '机构主体补充达人矩阵与履约能力', needsBrand: true },
-    { value: '联营KOC', label: '联营KOC', desc: '双方联合运营 KOC 项目', needsBrand: true },
-    { value: '素人KOC', label: '素人KOC', desc: '个人内容创作者轻量入驻', needsBrand: true },
-    { value: '客户KOC', label: '客户KOC', desc: '客户自有 KOC 资源合作', needsBrand: true },
+    { value: '素人KOC', label: 'KOC', desc: '个人内容创作者轻量入驻', needsBrand: true },
+    { value: '客户KOC', label: '机构KOC', desc: '客户自有 KOC 资源合作', needsBrand: true },
     { value: '马卡乐合伙人', label: '马卡乐合伙人', desc: '马卡乐品牌合伙经营合作模式', needsBrand: true }
   ];
+
+  // 客户注册账号「对接商务」下拉枚举（白名单）：
+  // 对接商务命中白名单的注册账号 → 新增申请弹窗仅可选 KOC（原素人KOC）/ 机构KOC（原客户KOC）；
+  // 未命中 → 弹窗隐藏全部 KOC 模式（联营KOC 已从字典删除，仅存量数据兼容保留映射）。
+  var KOC_BD_WHITELIST = ['王肖', '陈婧', '刘琪琪', '王思钿', '梁梦新', '王俊棚', '郑茂武'];
+  var KOC_MODES = ['联营KOC', '素人KOC', '客户KOC'];
+  var KOC_LITE_SELECTABLE = ['素人KOC', '客户KOC'];
+
+  function isKocBdContact(name) {
+    return KOC_BD_WHITELIST.indexOf((name || '').trim()) > -1;
+  }
+
+  // 按当前登录注册账号的对接商务返回新增申请弹窗可选的入驻模式列表：
+  // - 命中白名单：仅 KOC（value=素人KOC）/ 机构KOC（value=客户KOC）
+  // - 未命中：去掉三个 KOC，保留其余全部模式
+  function allowedModesForBd(bdContact) {
+    var whitelist = isKocBdContact(bdContact);
+    return clone(MODES).filter(function(m) {
+      if (whitelist) return KOC_LITE_SELECTABLE.indexOf(m.value) > -1;
+      return KOC_MODES.indexOf(m.value) === -1;
+    });
+  }
+
+  // ========== 品牌规则签署（KOC / 机构KOC 阅读弹窗配置） ==========
+  // 飞书文档分享链接：唯一配置入口，换成新文档只需改这一行；置空则弹窗内展示兜底提示
+  var BRAND_RULES_DOC_URL = 'https://my.feishu.cn/wiki/V9UXwGJi8iJ8dOkfStgceU9anKc';
+  // 需要阅读确认品牌规则的入驻模式（存储值）：KOC 与机构KOC
+  var BRAND_RULES_CONFIRM_MODES = ['素人KOC', '客户KOC'];
+  // 触发弹窗的流程节点名（取自阶段模板，不写阶段序号）
+  var BRAND_RULES_STAGE_NAME = '签署品牌规则';
 
   var BRANDS = ['巴拉', '迷你', '森马'];
   var PLATFORMS = ['抖音', '视频号', '小红书', '快手'];
@@ -456,15 +485,29 @@
     };
   }
 
+  // 从客户注册账号档案（recruit_talents）匹配登录手机号对应的对接商务；无档案或未记录时返回空
+  function bdContactOfPhone(phone) {
+    if (!phone || typeof localStorage === 'undefined') return '';
+    try {
+      var map = JSON.parse(localStorage.getItem('recruit_talents') || '{}');
+      return (map[phone] && map[phone].bdContact) || '';
+    } catch (e) { return ''; }
+  }
+
   function createDraft(options) {
     options = options || {};
     var user = options.owner || {};
+    // 对接商务默认匹配登录账号在客户注册档案中的对接商务（显式传入 options.bdContact 时优先）
+    var matchedBd = (options.bdContact !== undefined && options.bdContact !== null)
+      ? String(options.bdContact).trim()
+      : bdContactOfPhone(user.phone);
     var app = {
       id: genId(),
       mode: options.mode || '',
       brand: options.brand || null,
       platforms: options.platforms || [],
-      bdContact: '',
+      bdContact: matchedBd,
+      brandRulesConfirmedAt: null,
       stageNo: null,
       status: STATUS.UNSUBMIT,
       ownerPhone: user.phone || '',
@@ -568,7 +611,8 @@
       }
       var newPlatforms = platforms || [];
       var changes = [];
-      if (app.mode !== mode) changes.push('入驻模式：' + (app.mode || '-') + ' → ' + (mode || '-'));
+      var modeChanged = app.mode !== mode;
+      if (modeChanged) changes.push('入驻模式：' + (app.mode || '-') + ' → ' + (mode || '-'));
       if ((app.brand || '') !== (brand || '')) changes.push('品牌：' + (app.brand || '-') + ' → ' + (brand || '-'));
       var oldPlat = (app.platforms || []).join('、') || '-';
       var newPlat = newPlatforms.join('、') || '-';
@@ -576,6 +620,8 @@
       app.mode = mode;
       app.brand = brand || null;
       app.platforms = newPlatforms;
+      // 模式变更后流程归属可能改变，品牌规则确认状态需重新开始
+      if (modeChanged) app.brandRulesConfirmedAt = null;
       app.updatedAt = nowText();
       if (changes.length) pushVersion(app, '修改模式/品牌/平台', changes, operator);
       writeAll(list);
@@ -730,6 +776,55 @@
   function stageHistoryOf(app) {
     if (!app || !Array.isArray(app.versions)) return [];
     return app.versions.filter(function(v) { return v && v.kind === 'stage'; });
+  }
+
+  // ========== 品牌规则阅读确认（KOC / 机构KOC） ==========
+
+  // 当前模式下「签署品牌规则」节点的序号（从阶段模板推导，查不到返回 0）
+  function brandRulesStageNo(app) {
+    if (!app) return 0;
+    var stages = stagesForApp(app);
+    for (var i = 0; i < stages.length; i++) {
+      if (stages[i].name === BRAND_RULES_STAGE_NAME) return stages[i].no;
+    }
+    return 0;
+  }
+
+  // 是否需要弹出品牌规则阅读弹窗：适用模式 + 当前节点处于签署品牌规则 + 尚未确认
+  function needsBrandRulesConfirm(app) {
+    if (!app) return false;
+    if (BRAND_RULES_CONFIRM_MODES.indexOf(app.mode) === -1) return false;
+    var target = brandRulesStageNo(app);
+    if (!target || currentStageOf(app) !== target) return false;
+    return !app.brandRulesConfirmedAt;
+  }
+
+  // 确认已阅读品牌规则：写入确认时间并追加版本记录，随后把节点推进到下一个（入驻完毕）
+  // 返回 { ok, app, advanced, error }：未确认成功时 ok=false；已确认但受状态/末节点限制未推进时 advanced=false
+  function confirmBrandRules(id, opts) {
+    opts = opts || {};
+    var list = readAll();
+    var found = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) { found = list[i]; break; }
+    }
+    if (!found) return { ok: false, error: '申请不存在' };
+    if (!found.brandRulesConfirmedAt) {
+      found.brandRulesConfirmedAt = nowText();
+      found.updatedAt = nowText();
+      pushVersion(found, '确认品牌规则', ['品牌规则：未确认 → 已确认'], opts.operator);
+      writeAll(list);
+    }
+    var advance = advanceStage(id, {
+      reason: opts.reason || '客户已阅读并确认品牌规则',
+      operator: opts.operator
+    });
+    return {
+      ok: true,
+      app: advance.ok ? advance.app : clone(get(id)),
+      advanced: advance.ok,
+      advanceError: advance.ok ? '' : advance.error
+    };
   }
 
   function remove(id) {
@@ -931,6 +1026,10 @@
 
   return {
     MODES: clone(MODES),
+    KOC_BD_WHITELIST: clone(KOC_BD_WHITELIST),
+    isKocBdContact: isKocBdContact,
+    allowedModesForBd: allowedModesForBd,
+    bdContactOfPhone: bdContactOfPhone,
     BRANDS: clone(BRANDS),
     PLATFORMS: clone(PLATFORMS),
     MAKALE_MODE: MAKALE_MODE,
@@ -986,6 +1085,11 @@
     positioningsOfBrand: positioningsOfBrand,
     updateBdContact: updateBdContact,
     advanceStage: advanceStage,
+    BRAND_RULES_DOC_URL: BRAND_RULES_DOC_URL,
+    BRAND_RULES_CONFIRM_MODES: clone(BRAND_RULES_CONFIRM_MODES),
+    brandRulesStageNo: brandRulesStageNo,
+    needsBrandRulesConfirm: needsBrandRulesConfirm,
+    confirmBrandRules: confirmBrandRules,
     stageHistoryOf: stageHistoryOf,
     encryptText: encryptText,
     decryptText: decryptText,

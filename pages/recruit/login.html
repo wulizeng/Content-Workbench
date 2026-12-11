@@ -53,6 +53,8 @@
       font-size: 14px; outline: none; transition: border-color .18s; box-sizing: border-box;
     }
     .login-input:focus { border-color: var(--primary); }
+    /* 下拉框：固定高度 + 去掉纵向 padding，避免原生 select 文字/提示信息被上下裁切遮挡 */
+    select.login-input { height: 44px; padding-top: 0; padding-bottom: 0; line-height: normal; }
     .code-btn {
       flex-shrink: 0; padding: 0 16px; border-radius: 10px; border: 1px solid var(--primary);
       background: #fff; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer;
@@ -81,6 +83,7 @@
         font-size: 15px;
         padding: 0 14px;
       }
+      select.login-input { height: 48px; }
       .login-input-row {
         gap: 8px;
       }
@@ -146,8 +149,17 @@
     </div>
     <div class="login-field">
       <label>对接商务</label>
-      <input type="text" class="login-input" id="regBdContact" maxlength="50" placeholder="请输入对接商务姓名">
-      <div class="field-error-text" id="regBdContactError">请输入对接商务姓名</div>
+      <select class="login-input" id="regBdContact">
+        <option value="">请选择对接商务</option>
+        <option value="王肖">王肖</option>
+        <option value="陈婧">陈婧</option>
+        <option value="刘琪琪">刘琪琪</option>
+        <option value="王思钿">王思钿</option>
+        <option value="梁梦新">梁梦新</option>
+        <option value="王俊棚">王俊棚</option>
+        <option value="郑茂武">郑茂武</option>
+      </select>
+      <div class="field-error-text" id="regBdContactError">请选择对接商务</div>
     </div>
     <div class="login-field">
       <label>验证码</label>

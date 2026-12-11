@@ -570,9 +570,9 @@ var WD = (function () {
       sales:  { lo: 200,  hi: 5000 },
       midCat: { include: [], exclude: [] },
       tiers: [
-        { code: 'L',  name: '低档', lo: 45, hi: 54,   refundRate: 5,  maxRefund: 5 },
-        { code: 'YM', name: '中档', lo: 54, hi: 63,   refundRate: 8,  maxRefund: 15 },
-        { code: 'YH', name: '高档', lo: 63, hi: null, refundRate: 12, maxRefund: 30 }
+        { code: 'L',  name: '低档', lo: 45, hi: 54,   refundRate: 5,  maxRefund: 5,  dailyCap: 200 },
+        { code: 'YM', name: '中档', lo: 54, hi: 63,   refundRate: 8,  maxRefund: 15, dailyCap: 500 },
+        { code: 'YH', name: '高档', lo: 63, hi: null, refundRate: 12, maxRefund: 30, dailyCap: 1000 }
       ]
     };
     if (!over) return base;
@@ -582,11 +582,11 @@ var WD = (function () {
     });
     return base;
   }
-  // 奥莱店毛利水位低于旗舰店，分档区间与退款参数单独设定（首档下界 28%，折后价低所以金额上限收紧）
+  // 奥莱店毛利水位低于旗舰店，分档区间与退款参数单独设定（首档下界 28%，折后价低所以金额上限与每日成本收紧）
   var OLE_TIERS = [
-    { code: 'L',  name: '低档', lo: 28, hi: 34,   refundRate: 5,  maxRefund: 5 },
-    { code: 'YM', name: '中档', lo: 34, hi: 40,   refundRate: 8,  maxRefund: 8 },
-    { code: 'YH', name: '高档', lo: 40, hi: null, refundRate: 12, maxRefund: 12 }
+    { code: 'L',  name: '低档', lo: 28, hi: 34,   refundRate: 5,  maxRefund: 5,  dailyCap: 100 },
+    { code: 'YM', name: '中档', lo: 34, hi: 40,   refundRate: 8,  maxRefund: 8,  dailyCap: 200 },
+    { code: 'YH', name: '高档', lo: 40, hi: null, refundRate: 12, maxRefund: 12, dailyCap: 500 }
   ];
 
   // 商品挽单判定策略：一条策略只对应一个店铺；编号规则 PD + 年月日 + 3位流水
@@ -708,19 +708,20 @@ var WD = (function () {
         var defTiers = tagDims().tiers;
         var tiers = d.tiers && d.tiers.length ? d.tiers : null;
         if (tiers) {
-          // 旧字段升级：target → maxRefund，迟滞带废弃，默认退款比例按档位递进
+          // 旧字段升级：target → maxRefund，迟滞带废弃，默认退款比例按档位递进；dailyCap 缺失时按档补默认
           tiers = tiers.map(function(t, i) {
             var dft = defTiers[i] || defTiers[defTiers.length - 1];
             return { code: t.code || dft.code, name: t.name || dft.name, lo: t.lo, hi: t.hi,
                      refundRate: t.refundRate !== undefined && t.refundRate !== null ? t.refundRate : dft.refundRate,
-                     maxRefund: t.maxRefund !== undefined && t.maxRefund !== null ? t.maxRefund : (t.target !== undefined && t.target !== null ? t.target : dft.maxRefund) };
+                     maxRefund: t.maxRefund !== undefined && t.maxRefund !== null ? t.maxRefund : (t.target !== undefined && t.target !== null ? t.target : dft.maxRefund),
+                     dailyCap: t.dailyCap !== undefined && t.dailyCap !== null ? t.dailyCap : dft.dailyCap };
           });
         } else {
           var first = (d.margin && d.margin.lo !== undefined && d.margin.lo !== null) ? Number(d.margin.lo) : defTiers[0].lo;
           tiers = defTiers.map(function(t) {
             return { code: t.code, name: t.name, lo: first + (t.lo - defTiers[0].lo),
                      hi: t.hi === null ? null : first + (t.hi - defTiers[0].lo),
-                     refundRate: t.refundRate, maxRefund: t.maxRefund };
+                     refundRate: t.refundRate, maxRefund: t.maxRefund, dailyCap: t.dailyCap };
           });
         }
         r.dims = {

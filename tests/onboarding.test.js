@@ -55,13 +55,33 @@ function validForm(overrides) {
   return Object.assign(form, overrides || {});
 }
 
-test('store provides 8 onboarding modes and all require brand', () => {
-  assert.equal(Store.MODES.length, 8);
+test('store provides 7 onboarding modes (联营KOC removed) and all require brand', () => {
+  assert.equal(Store.MODES.length, 7);
   const values = Store.MODES.map(m => m.value);
-  ['账号代运营', '整店代运营', '达人', '机构', '联营KOC', '素人KOC', '客户KOC', '马卡乐合伙人'].forEach(v => assert.ok(values.includes(v), `应包含模式 ${v}`));
+  ['账号代运营', '整店代运营', '达人', '机构', '素人KOC', '客户KOC', '马卡乐合伙人'].forEach(v => assert.ok(values.includes(v), `应包含模式 ${v}`));
+  assert.ok(!values.includes('联营KOC'), '联营KOC 已从字典删除');
+  assert.equal(Store.modeByValue('素人KOC').label, 'KOC', '素人KOC 展示名应为 KOC');
+  assert.equal(Store.modeByValue('客户KOC').label, '机构KOC', '客户KOC 展示名应为 机构KOC');
   Store.MODES.forEach(m => assert.equal(m.needsBrand, true, `${m.value} 需要选择品牌`));
   assert.deepEqual(Store.BRANDS, ['巴拉', '迷你', '森马']);
   assert.deepEqual(Store.PLATFORMS, ['抖音', '视频号', '小红书', '快手']);
+});
+
+test('新增申请弹窗入驻模式按登录账号对接商务白名单过滤', () => {
+  const wl = ['王肖', '陈婧', '刘琪琪', '王思钿', '梁梦新', '王俊棚', '郑茂武'];
+  assert.deepEqual(Store.KOC_BD_WHITELIST, wl, '白名单应为指定的 7 位对接商务');
+  assert.ok(Store.isKocBdContact('王肖'), '王肖 属于白名单');
+  assert.ok(!Store.isKocBdContact('路人甲'), '非白名单人员不命中');
+  assert.ok(!Store.isKocBdContact(''), '空对接商务不命中');
+
+  // 命中白名单：仅 KOC（value=素人KOC）/ 机构KOC（value=客户KOC），联营KOC 已不在字典
+  const white = Store.allowedModesForBd('陈婧').map(m => m.label);
+  assert.deepEqual(white.sort(), ['KOC', '机构KOC'], '白名单仅可选 KOC 与机构KOC');
+
+  // 未命中白名单：去掉三个 KOC，保留其余全部模式
+  const other = Store.allowedModesForBd('路人甲').map(m => m.value);
+  ['联营KOC', '素人KOC', '客户KOC'].forEach(v => assert.ok(!other.includes(v), `非白名单应去掉 ${v}`));
+  ['账号代运营', '整店代运营', '达人', '机构', '马卡乐合伙人'].forEach(v => assert.ok(other.includes(v), `非白名单应保留 ${v}`));
 });
 
 test('12 workflow stages match the PRD sequence (已去除项目规划填写)', () => {
@@ -318,6 +338,28 @@ test('persisted data is encrypted in localStorage', () => {
   const raw = global.localStorage.getItem(Store.STORAGE_KEY);
   assert.ok(raw.startsWith('OBENC1:'), '落盘数据应为加密格式');
   assert.ok(!raw.includes('杭州某某电子商务有限公司'), '落盘数据不应包含企业明文');
+});
+
+test('createDraft 对接商务自动匹配客户注册账号档案', () => {
+  global.localStorage = new MemoryStorage();
+  global.localStorage.setItem('recruit_talents', JSON.stringify({
+    '13900001111': { name: '张三', bdContact: '王肖' },
+    '13900002222': { name: '李四' }
+  }));
+  const app = Store.createDraft({ mode: '账号代运营', brand: '巴拉', owner: { phone: '13900001111', name: '张三' } });
+  assert.equal(app.bdContact, '王肖', '应从登录账号的注册档案匹配对接商务');
+
+  const noField = Store.createDraft({ mode: '账号代运营', owner: { phone: '13900002222', name: '李四' } });
+  assert.equal(noField.bdContact, '', '档案无对接商务时为空');
+
+  const noTalent = Store.createDraft({ mode: '账号代运营', owner: { phone: '13900009999' } });
+  assert.equal(noTalent.bdContact, '', '无注册档案时为空且不报错');
+
+  const explicit = Store.createDraft({ mode: '账号代运营', owner: { phone: '13900001111' }, bdContact: '陈婧' });
+  assert.equal(explicit.bdContact, '陈婧', '显式传入的对接商务优先于自动匹配');
+
+  assert.equal(Store.bdContactOfPhone('13900001111'), '王肖', 'bdContactOfPhone 应可单独调用');
+  assert.equal(Store.bdContactOfPhone(''), '', '空手机号返回空');
 });
 
 test('createDraft includes empty bdContact; typeOfMode maps onboarding types', () => {
@@ -617,7 +659,7 @@ test('manage.html routes to influencer / koc-lite page after mode confirm', () =
 
 test('manage-influencer framework page: 同时承载达人(8) / 客户KOC(10)，包含供应商信息录入模块 (与 default 财务字段同源)', () => {
   const html = read('pages/store-engine/manage-influencer.html');
-  assert.match(html, /达人 \/ 客户KOC 入驻申请/, '页题应明确适用模式');
+  assert.match(html, /达人 \/ 机构KOC 入驻申请/, '页题应明确适用模式');
   assert.match(html, /供应商信息录入/, '应包含供应商信息录入面板标题');
   assert.match(html, /id="financeFields"/, '字段容器 id 固定为 financeFields');
   assert.match(html, /Store\.FIELD_DEFS\.finance\.forEach/, '字段直接从 Store.FIELD_DEFS.finance 同源渲染');
@@ -636,9 +678,98 @@ test('manage-influencer framework page: 同时承载达人(8) / 客户KOC(10)，
   compileInlineScripts('pages/store-engine/manage-influencer.html');
 });
 
+test('KOC / 机构KOC 品牌规则阅读确认：触发条件、确认写入与节点推进', () => {
+  assert.match(Store.BRAND_RULES_DOC_URL, /^https:\/\/my\.feishu\.cn\/wiki\//, '飞书文档链接应为已配置的常量');
+  assert.deepEqual(Store.BRAND_RULES_CONFIRM_MODES, ['素人KOC', '客户KOC'], 'KOC 与机构KOC（存储值素人KOC/客户KOC）均适用');
+
+  global.localStorage = new MemoryStorage();
+  const app = Store.createDraft({ mode: '素人KOC', brand: '巴拉', platforms: ['抖音'], owner: { phone: '13900001111' } });
+
+  // 未审核阶段停在账号信息录入/内部软件开通，不触发
+  assert.equal(Store.brandRulesStageNo({ mode: '素人KOC' }), 5, '签署品牌规则为 koc_lite 第 5 节点');
+  assert.equal(Store.needsBrandRulesConfirm(Store.get(app.id)), false, '待提交态不触发');
+
+  Store.submit(app.id, '客户');
+  assert.equal(Store.needsBrandRulesConfirm(Store.get(app.id)), false, '已提交态（第4节点）不触发');
+
+  const reviewed = Store.review(app.id, '资料齐全', '张运营').app;
+  assert.equal(Store.needsBrandRulesConfirm(reviewed), true, '已审核停在签署品牌规则应触发');
+
+  const res = Store.confirmBrandRules(app.id, { operator: '李潮' });
+  assert.ok(res.ok, '确认成功');
+  assert.ok(res.advanced, '已审核态应同时推进节点');
+  assert.ok(res.app.brandRulesConfirmedAt, '应记录确认时间');
+  assert.equal(Store.currentStageOf(res.app), 6, '节点推进到入驻完毕');
+  assert.equal(Store.needsBrandRulesConfirm(res.app), false, '确认后不再弹出');
+  const lastStage = res.app.versions.filter(v => v.kind === 'stage').pop();
+  assert.ok(lastStage && /客户已阅读并确认品牌规则/.test(lastStage.stageReason), '流转版本应含系统备注');
+  assert.ok(res.app.versions.some(v => v.action === '确认品牌规则'), '应写入确认品牌规则版本');
+
+  // 重复确认不再次推进
+  const again = Store.confirmBrandRules(app.id, { operator: '李潮' });
+  assert.equal(again.advanced, false, '已处于末节点不再推进');
+  assert.ok(again.app.brandRulesConfirmedAt, '确认时间保留');
+
+  // 机构KOC：同一规则适用，但需流程推进到第 9 节点（签署品牌规则）才触发
+  global.localStorage = new MemoryStorage();
+  const koc2 = Store.createDraft({ mode: '客户KOC', brand: '巴拉', owner: { phone: '13900002222' } });
+  Store.submit(koc2.id, '客户');
+  const reviewed2 = Store.review(koc2.id, '', '张运营').app;
+  assert.equal(Store.brandRulesStageNo(reviewed2), 9, 'customer_koc 的签署品牌规则为第 9 节点');
+  assert.equal(Store.needsBrandRulesConfirm(reviewed2), false, '尚未到达该节点不触发');
+  for (let s = 5; s < 9; s++) {
+    assert.ok(Store.advanceStage(koc2.id, { reason: '线下环节完成', operator: '张运营' }).ok, `推进到第 ${s + 1} 节点`);
+  }
+  assert.equal(Store.needsBrandRulesConfirm(Store.get(koc2.id)), true, '推进到第9节点后触发');
+  const res2 = Store.confirmBrandRules(koc2.id, { operator: '王强' });
+  assert.ok(res2.advanced, '机构KOC 确认后同样推进节点');
+  assert.equal(Store.currentStageOf(res2.app), 10, '推进到入驻完毕');
+  assert.equal(Store.needsBrandRulesConfirm(res2.app), false, '确认后不再弹出');
+
+  // 达人流程无该节点，不适用
+  global.localStorage = new MemoryStorage();
+  const inf = Store.createDraft({ mode: '达人', brand: '森马', owner: { phone: '13900004444' } });
+  Store.submit(inf.id, '客户');
+  const infReviewed = Store.review(inf.id, '', '张运营').app;
+  assert.equal(Store.brandRulesStageNo(infReviewed), 0, '达人模板无签署品牌规则节点');
+  assert.equal(Store.needsBrandRulesConfirm(infReviewed), false, '达人 不触发弹窗');
+
+  // 修改入驻模式重置确认状态（未审核态：可写入确认但不推进节点）
+  global.localStorage = new MemoryStorage();
+  const app3 = Store.createDraft({ mode: '素人KOC', brand: '巴拉', owner: { phone: '13900003333' } });
+  const early = Store.confirmBrandRules(app3.id, { operator: '客户' });
+  assert.equal(early.ok, true, '未审核态也能记录确认');
+  assert.equal(early.advanced, false, '未审核态不推进节点');
+  assert.ok(Store.get(app3.id).brandRulesConfirmedAt, '确认已落盘');
+  Store.updateMode(app3.id, '整店代运营', '森马', ['快手'], '客户');
+  assert.equal(Store.get(app3.id).brandRulesConfirmedAt, null, '修改模式后确认状态重置');
+});
+
+test('品牌规则阅读弹窗（KOC 与机构KOC 编辑页）：自动弹出、仅确认按钮、无关闭入口、有兜底文案', () => {
+  ['pages/store-engine/manage-koc-lite.html', 'pages/store-engine/manage-influencer.html'].forEach(file => {
+    const html = read(file);
+    assert.match(html, /id="brandRulesModal"/, `${file} 应存在品牌规则弹窗容器`);
+    assert.match(html, /<iframe id="brFrame"/, `${file} 弹窗内应通过 iframe 渲染飞书文档`);
+    assert.match(html, /品牌规则文档暂时无法加载，请联系对接商务获取/, `${file} 应有加载兜底提示`);
+    assert.match(html, /我已阅读并确认/, `${file} 底部确认按钮文案`);
+    assert.equal((html.match(/id="brConfirmBtn"/g) || []).length, 1, `${file} 仅一个确认按钮`);
+    assert.match(html, /frame\.src = url/, `${file} iframe 地址取自 Store.BRAND_RULES_DOC_URL`);
+    assert.match(html, /Store\.needsBrandRulesConfirm\(app\)/, `${file} 加载时按存储层判定是否弹出`);
+    assert.match(html, /maybeOpenBrandRulesModal\(\);\n<\/script>/, `${file} 页面初始化末尾调用弹出判定`);
+    assert.match(html, /Store\.confirmBrandRules\(app\.id/, `${file} 确认时调用存储层写入并推进节点`);
+    // 弹窗区段内不得存在关闭入口（无取消/关闭按钮、遮罩点击不关闭）
+    const start = html.indexOf('id="brandRulesModal"');
+    const block = html.slice(start, html.indexOf('</div>\n\n  <style>', start));
+    assert.ok(start > -1 && block.length > 0, `${file} 应能定位弹窗区段`);
+    assert.doesNotMatch(block, /closeBrandRulesModal|&times;|取消/, `${file} 弹窗内无关闭/取消入口`);
+    assert.doesNotMatch(html, /addEventListener\('keydown'[\s\S]{0,120}brandRulesModal/i, `${file} Esc 不得关闭品牌规则弹窗`);
+    compileInlineScripts(file);
+  });
+});
+
 test('manage-koc-lite framework page: 6 stages，无供应商信息录入，仅账号信息录入', () => {
   const html = read('pages/store-engine/manage-koc-lite.html');
-  assert.match(html, /素人KOC \/ 联营KOC 入驻申请/, '页题应明确适用模式');
+  assert.match(html, /KOC 入驻申请/, '页题应明确适用模式（KOC）');
   // 6 阶段流程不包含供应商信息录入（无 stage 对应），应彻底移除相关面板与逻辑
   assert.doesNotMatch(html, /供应商信息录入/, 'koc_lite 页面不应出现供应商信息录入面板');
   assert.doesNotMatch(html, /id="financeFields"/, 'koc_lite 页面不应有财务字段容器');
@@ -892,15 +1023,23 @@ test('马卡乐合伙人：createDraft 落库为专属表单，diffFormLabels �
   assert.ok(changed.includes('月度分解目标（1月）'), '应识别月度分解变更');
 });
 
-test('KOC账号信息录入：UID图片与合作码图片必填（多行页面）', () => {
+test('KOC/机构KOC 账号信息录入：仅昵称必填、其余非必填且新增四个选填字段（多行页面）', () => {
   ['pages/store-engine/manage-influencer.html', 'pages/store-engine/manage-koc-lite.html'].forEach(file => {
     const html = read(file);
-    assert.match(html, /accountImage\(i, 'uid', 'UID 图片',[^)]*, true\)/, `${file} UID图片应标记必填`);
-    assert.match(html, /accountImage\(i, 'cooperationCode', '合作码图片',[^)]*, true\)/, `${file} 合作码图片应标记必填`);
+    // UID图片与合作码图片改为非必填（req=false）
+    assert.match(html, /accountImage\(i, 'uid', 'UID 图片',[^)]*, false\)/, `${file} UID图片应为非必填`);
+    assert.match(html, /accountImage\(i, 'cooperationCode', '合作码图片',[^)]*, false\)/, `${file} 合作码图片应为非必填`);
+    // UID/合作码 文本也改为非必填
+    assert.match(html, /accountText\(i, 'uid', '账号UID',[^)]*, false\)/, `${file} 账号UID应为非必填`);
+    assert.match(html, /accountText\(i, 'cooperationCode', '合作码',[^)]*, false\)/, `${file} 合作码应为非必填`);
+    // 新增四个选填字段
+    ['抖音号', '微信号', '微信绑定手机号', '账号运营机构'].forEach(label => {
+      assert.ok(html.includes(`'${label}'`), `${file} 应包含选填字段 ${label}`);
+    });
+    // 仅保留昵称必填校验，不再拦截缺图/缺UID
     assert.match(html, /function\s+validateAccounts\s*\(/, `${file} 应定义 validateAccounts`);
-    assert.match(html, /请上传UID图片/, `${file} 应校验 UID图片必填`);
-    assert.match(html, /请上传合作码图片/, `${file} 应校验 合作码图片必填`);
-    assert.match(html, /validateAccounts\(form\.accounts\)[\s\S]{0,60}showToast\(accErr, 'error'\)/, `${file} 提交前应拦截缺图`);
+    assert.match(html, /请填写账号昵称/, `${file} 仍应校验昵称必填`);
+    assert.doesNotMatch(html, /请上传UID图片|请上传合作码图片|请填写账号UID|请填写合作码/, `${file} 不应再拦截图片/UID/合作码必填`);
     compileInlineScripts(file);
   });
 });
@@ -1028,4 +1167,19 @@ test('注册成功落点：专属成功页引导发起入驻，登录/演示仍�
   assert.match(success, /Auth\.requireAuth\(\)/, '应有登录守卫');
   assert.match(success, /recruit_talents/, '应回显注册档案信息');
   compileInlineScripts('pages/recruit/register-success.html');
+});
+
+test('客户注册页对接商务为下拉单选枚举，manage.html 新增弹窗按白名单过滤', () => {
+  const login = read('pages/recruit/login.html');
+  assert.match(login, /<select class="login-input" id="regBdContact">/, '注册对接商务应为 select 下拉');
+  assert.doesNotMatch(login, /<input[^>]*id="regBdContact"/, '对接商务不再是文本输入框');
+  ['王肖', '陈婧', '刘琪琪', '王思钿', '梁梦新', '王俊棚', '郑茂武'].forEach(v => {
+    assert.ok(login.includes(`<option value="${v}">${v}</option>`), `注册下拉应包含枚举 ${v}`);
+  });
+  compileInlineScripts('pages/recruit/login.html');
+
+  const manage = read('pages/store-engine/manage.html');
+  assert.match(manage, /function\s+currentBdContact\s*\(/, '应定义 currentBdContact 读取登录账号对接商务');
+  assert.match(manage, /Store\.allowedModesForBd\(bd\)/, 'renderModeGrid 应按白名单过滤模式');
+  compileInlineScripts('pages/store-engine/manage.html');
 });

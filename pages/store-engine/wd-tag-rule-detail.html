@@ -163,9 +163,10 @@
       <table class="dim-tbl">
         <thead><tr>
           <th style="width:96px;">档位</th>
-          <th style="width:280px;">毛利率区间（%）</th>
-          <th style="width:150px;">退款比例（%）</th>
-          <th style="width:150px;">最高退款金额（元）</th>
+          <th style="width:210px;">毛利率区间（%）</th>
+          <th style="width:120px;">退款比例（%）</th>
+          <th style="width:130px;">最高退款金额（元）</th>
+          <th style="width:160px;">每日挽留成本上限（元）</th>
           <th>作用</th>
         </tr></thead>
         <tbody id="tierBody"></tbody>
@@ -193,7 +194,7 @@
   </div>
 </div>
 
-<script src="../../js/wd/retention-data.js?v=20261120e"></script>
+<script src="../../js/wd/retention-data.js?v=20261120f"></script>
 <script>
 function esc(s) {
   if (s === null || s === undefined) return '';
@@ -350,7 +351,7 @@ function renderDims() {
 function tierRowsOf(obj) {
   if (!obj.dims.tiers || !obj.dims.tiers.length) {
     obj.dims.tiers = WD.tagDims().tiers.map(function(t) {
-      return { code: t.code, name: t.name, lo: t.lo, hi: t.hi, refundRate: t.refundRate, maxRefund: t.maxRefund };
+      return { code: t.code, name: t.name, lo: t.lo, hi: t.hi, refundRate: t.refundRate, maxRefund: t.maxRefund, dailyCap: t.dailyCap };
     });
   }
   return obj.dims.tiers;
@@ -361,7 +362,7 @@ function tierText(t) {
 function renderTiers() {
   var tiers = tierRowsOf(draft);
   document.getElementById('tierBody').innerHTML = TIER_ROWS.map(function(row, i) {
-    var t = tiers[i] || { lo: '', hi: '', refundRate: '', maxRefund: '' };
+    var t = tiers[i] || { lo: '', hi: '', refundRate: '', maxRefund: '', dailyCap: '' };
     var ctl;
     if (!editing) {
       ctl = '<span class="ro">' + esc(t.lo) + '% ~ ' + (t.hi === null || t.hi === undefined || t.hi === ''
@@ -379,8 +380,12 @@ function renderTiers() {
     var mx = editing
       ? '<input type="number" class="ti-in" data-tpath="' + i + '.maxRefund" value="' + fmtNum(t.maxRefund, 1) + '" step="1">'
       : '<span class="ro">¥ ' + esc(t.maxRefund) + '</span>';
+    var cap = editing
+      ? '<input type="number" class="ti-in" data-tpath="' + i + '.dailyCap" value="' + fmtNum(t.dailyCap, 0) + '" step="1" min="0" placeholder="留空不限制">'
+      : (t.dailyCap === '' || t.dailyCap === null || t.dailyCap === undefined
+          ? '<span class="ro none">不限制</span>' : '<span class="ro">¥ ' + esc(Math.round(Number(t.dailyCap))) + '</span>');
     return '<tr><td class="dim-name">' + row.name + '</td><td class="p-val">' + ctl + '</td>'
-      + '<td>' + rate + '</td><td>' + mx + '</td><td class="p-note">' + esc(row.note) + '</td></tr>';
+      + '<td>' + rate + '</td><td>' + mx + '</td><td>' + cap + '</td><td class="p-note">' + esc(row.note) + '</td></tr>';
   }).join('');
   var st = poolStat();
   document.getElementById('tierNote').innerHTML = draft.shopCode && st.cand
@@ -526,6 +531,10 @@ function checkTiers() {
     if (!(Number(t.refundRate) > 0)) errs.push(row.name + '退款比例必须大于 0');
     else if (Number(t.refundRate) > 100) errs.push(row.name + '退款比例不得大于 100');
     if (!(Number(t.maxRefund) > 0)) errs.push(row.name + '最高退款金额必须大于 0');
+    if (t.dailyCap !== null && t.dailyCap !== '' && t.dailyCap !== undefined) {
+      var dc = Number(t.dailyCap);
+      if (!isFinite(dc) || dc < 0 || !Number.isInteger(dc)) errs.push(row.name + '每日挽留成本上限需为非负整数（留空表示不限制）');
+    }
     if (i === tiers.length - 1 && !openHi) errs.push(row.name + '为最高档，毛利率上限必须留空（表示无上限）');
     if (i > 0) {
       var prev = tiers[i - 1];
@@ -637,6 +646,11 @@ function diffDraft() {
     }
     if (Number(a.maxRefund) !== Number(b.maxRefund)) {
       out.push({ obj: '分档规则', txt: TIER_ROWS[i].name + '最高退款金额 ¥' + a.maxRefund + ' → ¥' + b.maxRefund });
+    }
+    var ac = (a.dailyCap === null || a.dailyCap === undefined || a.dailyCap === '') ? null : Math.round(Number(a.dailyCap));
+    var bc = (b.dailyCap === null || b.dailyCap === undefined || b.dailyCap === '') ? null : Math.round(Number(b.dailyCap));
+    if (ac !== bc) {
+      out.push({ obj: '分档规则', txt: TIER_ROWS[i].name + '每日挽留成本上限 ' + (ac === null ? '不限制' : '¥' + ac) + ' → ' + (bc === null ? '不限制' : '¥' + bc) });
     }
   }
   if (base.name !== draft.name) out.push({ obj: 'base', txt: '策略名称「' + base.name + '」→「' + draft.name + '」' });

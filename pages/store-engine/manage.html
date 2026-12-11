@@ -614,10 +614,28 @@ function backFromForm() {
 }
 
 // ================= 模式选择弹窗 =================
+// 读取当前登录注册账号的「对接商务」（取自客户注册账号档案 recruit_talents）；
+// 找不到注册档案（如运营/管理员登录）时返回 null，弹窗保持全部模式不做白名单过滤。
+function currentBdContact() {
+  var phone = '';
+  try {
+    var u = window.Auth && Auth.getCurrentUser ? Auth.getCurrentUser() : null;
+    phone = (u && u.phone) || localStorage.getItem('recruit_current_phone') || '';
+  } catch (e) { phone = ''; }
+  if (!phone) return null;
+  var talents = {};
+  try { talents = JSON.parse(localStorage.getItem('recruit_talents') || '{}'); } catch (e) { talents = {}; }
+  var t = talents[phone];
+  if (!t) return null;
+  return t.bdContact || '';
+}
+
 function renderModeGrid() {
   var grid = document.getElementById('modeGrid');
   var html = '';
-  Store.MODES.forEach(function(m) {
+  var bd = currentBdContact();
+  var modes = (bd === null) ? Store.MODES : Store.allowedModesForBd(bd);
+  modes.forEach(function(m) {
     html += '<label class="ob-mode-item">' +
       '<input type="radio" name="obMode" value="' + esc(m.value) + '" data-needs-brand="' + (m.needsBrand ? '1' : '0') + '" onchange="onModeChange()">' +
       '<span class="ob-mode-card">' +
