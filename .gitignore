@@ -14,3 +14,6 @@
 
 # 会话与验证产物（截图、临时 pid、sdd review diff 等）
 .superpowers/
+
+# 操作手册文档仅本地留存，不入库
+操作手册/
