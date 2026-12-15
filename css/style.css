@@ -500,6 +500,23 @@ body {
   white-space: nowrap;
 }
 
+/* --- 侧边栏可展开二级菜单（介于一级与三级之间） --- */
+.sidebar-parent.sidebar-sub {
+  padding-left: 36px;
+  font-size: 13.5px;
+}
+.sidebar-parent.sidebar-sub .arrow {
+  width: 11px;
+  height: 11px;
+}
+
+/* 店铺引擎侧边栏：除一级模块菜单外，二/三级菜单名前的图标统一隐藏 */
+#sidebarGroup-guide .sidebar-child > svg,
+#sidebarGroup-guide .sidebar-sub > svg:not(.arrow),
+#sidebarGroup-guide .sidebar-grandchild > svg {
+  display: none;
+}
+
 /* iframe 淡入动画 */
 .fade-in {
   animation: fadeIn 0.25s ease both;

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>店铺引擎工作流</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    :root {
+      --panorama-ink: #172033;
+      --panorama-line: #dfe4ee;
+      --panorama-accent: #5b6cf5;
+    }
+
+    body {
+      min-width: 0;
+      margin: 0;
+      color: var(--panorama-ink);
+      background:
+        radial-gradient(circle at 83% 3%, rgba(91, 108, 245, .08), transparent 23rem),
+        linear-gradient(180deg, #f9fbff 0, #f5f7fb 21rem, #f4f6fa 100%);
+    }
+
+    button { font: inherit; }
+
+    .page-wrap {
+      width: 100%;
+      max-width: 1680px;
+      min-height: 100%;
+      margin: 0 auto;
+      padding: 24px 28px 48px;
+    }
+
+    .hero {
+      position: relative;
+      min-height: 0;
+      margin-bottom: 16px;
+      padding: 16px 300px 16px 28px;
+      overflow: hidden;
+      border: 1px solid rgba(91, 108, 245, .11);
+      border-radius: 18px;
+      background:
+        linear-gradient(110deg, rgba(255, 255, 255, .98) 0 54%, rgba(244, 247, 255, .88) 100%),
+        #fff;
+      box-shadow: 0 10px 30px rgba(52, 65, 112, .06);
+    }
+    .hero::before,
+    .hero::after { content: ""; position: absolute; pointer-events: none; }
+    .hero::before {
+      top: -82px; right: 12px; width: 350px; height: 210px;
+      border: 1px solid rgba(91, 108, 245, .12); border-radius: 50%; transform: rotate(17deg);
+    }
+    .hero::after {
+      right: 86px; bottom: -88px; width: 250px; height: 190px; border-radius: 48%;
+      background: linear-gradient(145deg, rgba(91, 108, 245, .12), rgba(32, 169, 223, .025)); transform: rotate(-12deg);
+    }
+
+    .hero-copy { position: relative; z-index: 2; max-width: 800px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 7px; margin-bottom: 8px;
+      color: var(--panorama-accent); font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    }
+    .eyebrow::before { content: ""; width: 18px; height: 2px; border-radius: 99px; background: currentColor; }
+    .hero h1 { margin: 0 0 5px; color: #121a2b; font-size: 20px; line-height: 1.25; font-weight: 800; letter-spacing: -.02em; }
+    .hero p { max-width: 760px; margin: 0; color: #596579; font-size: 12.5px; line-height: 1.6; }
+
+    .hero-art {
+      position: absolute; z-index: 2; right: 96px; bottom: 12px; width: 140px; height: 74px; opacity: .9;
+    }
+    .hero-art .sheet {
+      position: absolute; left: 35px; top: 13px; width: 102px; height: 62px;
+      border: 1px solid rgba(255, 255, 255, .85); border-radius: 14px;
+      background: rgba(255, 255, 255, .72); box-shadow: 0 14px 28px rgba(68, 82, 154, .09); transform: rotate(12deg);
+    }
+    .hero-art .sheet::before,
+    .hero-art .sheet::after { content: ""; position: absolute; left: 20px; height: 5px; border-radius: 99px; background: #e6eaf4; }
+    .hero-art .sheet::before { top: 20px; width: 54px; }
+    .hero-art .sheet::after { top: 34px; width: 40px; }
+    .art-node {
+      position: absolute; display: grid; place-items: center; width: 36px; height: 36px;
+      border-radius: 50%; color: #fff; box-shadow: 0 10px 20px rgba(91, 108, 245, .18);
+    }
+    .art-node svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .art-node.start { left: 8px; bottom: 8px; background: linear-gradient(145deg, #ff9a6b, #ff7849); }
+    .art-node.end { right: 0; top: 0; background: linear-gradient(145deg, #6bb6f2, #3b82f6); }
+
+    .workflow {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .stage-card {
+      min-width: 0; overflow: hidden;
+      border: 1px solid var(--panorama-line); border-radius: 16px;
+      background: rgba(255, 255, 255, .96); box-shadow: 0 8px 24px rgba(29, 43, 84, .045);
+      animation: stage-in .38s ease-out both;
+    }
+    .stage-card:nth-of-type(2) { animation-delay: .05s; }
+    .stage-card:nth-of-type(3) { animation-delay: .1s; }
+    .stage-card:nth-of-type(4) { animation-delay: .15s; }
+    .stage-card:nth-of-type(5) { animation-delay: .2s; }
+
+    .stage-head {
+      position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px;
+      min-height: 74px; padding: 12px 14px 12px 16px; border-bottom: 1px solid #edf0f5;
+      background: linear-gradient(90deg, #fff, #fbfcff);
+    }
+    .stage-head::after { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--stage-color); opacity: .86; }
+    .stage-number {
+      display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 8px;
+      color: var(--stage-color); background: var(--stage-soft); font-size: 12px; font-weight: 800;
+    }
+    .stage-title { min-width: 0; }
+    .stage-title h2 { margin: 0 0 3px; color: #1d2638; font-size: 15px; line-height: 1.4; font-weight: 750; }
+    .stage-title p { margin: 0; color: #7a8598; font-size: 11px; line-height: 1.45; }
+    .stage-tag {
+      align-self: start; min-width: 58px; margin: -12px -14px 0 0; padding: 8px 10px 7px;
+      border-radius: 0 0 0 10px; color: #4d5870; background: var(--stage-soft);
+      font-size: 11px; font-weight: 700; text-align: center;
+    }
+
+    .stage-body { padding: 14px 14px 16px; }
+    .function-group + .function-group { margin-top: 16px; }
+    .function-group.lead + .function-group { margin-top: 14px; }
+    .group-title {
+      display: flex; align-items: center; gap: 7px; margin: 0 0 8px;
+      color: #384255; font-size: 12px; line-height: 1.4; font-weight: 750;
+    }
+    .group-icon {
+      display: none;
+    }
+    .group-icon svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+    .action-list { display: grid; gap: 7px; padding-left: 12px; border-left: 1px dashed #e4e8f1; }
+    .function-group.lead > .action-list { padding-left: 0; border-left: 0; }
+    .action-item {
+      position: relative; display: flex; align-items: center; width: 100%; min-height: 42px; padding: 8px 11px;
+      border: 1px solid transparent; border-radius: 9px; color: #30394c;
+      background: linear-gradient(100deg, #f7f8fb, #f5f6fa); font-size: 12px; font-weight: 600; text-align: left;
+      cursor: pointer; touch-action: manipulation;
+      transition: border-color .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease;
+    }
+    .action-item::before {
+      content: ""; width: 5px; height: 5px; margin-right: 9px; flex: 0 0 auto; border-radius: 50%;
+      background: var(--group-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--group-color) 9%, transparent);
+    }
+    .function-group:not(.lead) .action-item::before { display: none; }
+    .action-item .action-arrow { width: 15px; height: 15px; margin-left: auto; opacity: .5; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .2s ease, opacity .2s ease; }
+    .action-item:hover { border-color: color-mix(in srgb, var(--group-color) 26%, #dfe4ee); color: #202a40; background: color-mix(in srgb, var(--group-color) 6%, #fff); box-shadow: 0 5px 14px rgba(39, 51, 91, .06); }
+    .action-item:hover .action-arrow { opacity: .85; transform: translateX(2px); }
+    .action-item:active { background: color-mix(in srgb, var(--group-color) 10%, #fff); }
+    .action-item:focus-visible { outline: 3px solid rgba(91, 108, 245, .28); outline-offset: 2px; }
+
+    @keyframes stage-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 1280px) {
+      .page-wrap { padding: 20px 20px 40px; }
+      .workflow { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+      .hero { padding-right: 250px; }
+      .hero-art { right: 58px; }
+      .stage-head { grid-template-columns: 28px minmax(0, 1fr); }
+      .stage-tag { display: none; }
+    }
+
+    @media (max-width: 980px) {
+      .hero { padding-right: 190px; }
+      .hero-art { right: 24px; transform: scale(.82); transform-origin: right bottom; }
+      .workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    }
+
+    @media (max-width: 640px) {
+      body { background: #f5f7fb; }
+      .page-wrap { padding: 12px 12px 28px; }
+      .hero { min-height: 0; margin-bottom: 12px; padding: 20px 18px; border-radius: 14px; }
+      .hero h1 { padding-right: 32px; font-size: 20px; }
+      .hero p { font-size: 12px; }
+      .hero-art { display: none; }
+      .workflow { grid-template-columns: 1fr; }
+      .stage-card { border-radius: 13px; }
+      .stage-head { min-height: 78px; padding: 13px 12px; grid-template-columns: 30px minmax(0, 1fr) auto; }
+      .stage-tag { display: block; margin: -13px -12px 0 0; }
+      .stage-body { padding: 13px 12px 15px; }
+      .action-item { min-height: 46px; font-size: 13px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+<main class="page-wrap">
+  <script src="../../js/auth.js"></script>
+  <script>
+    if (!Auth.requireAuth()) {}
+    if (window.parent) {
+      window.parent.postMessage({type:'breadcrumb', text:'店铺引擎 <span>/</span> 工作流'}, '*');
+    }
+  </script>
+
+  <section class="hero" aria-labelledby="pageTitle">
+    <div class="hero-copy">
+      <div class="eyebrow">STORE ENGINE</div>
+      <h1 id="pageTitle">店铺引擎工作流</h1>
+      <p>按「店铺管理 → 基础运营 → 活动运营 → 产品运营」串起开店、上新、控价、活动与产品打磨的完整链路，点击任一节点即可直达工作台。</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="sheet"></div>
+      <span class="art-node start"><svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+      <span class="art-node end"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 3-3 3 3 5-6"/></svg></span>
+    </div>
+  </section>
+
+  <section class="workflow" aria-label="店铺引擎五大板块">
+    <!-- 板块 1：店铺管理 -->
+    <article class="stage-card" style="--stage-color:#3b82f6;--stage-soft:#eaf2ff;--group-color:#3b82f6;">
+      <header class="stage-head">
+        <span class="stage-number">1</span>
+        <div class="stage-title">
+          <h2>店铺管理</h2>
+          <p>店铺资质、岗位与基础资料统一管理</p>
+        </div>
+        <span class="stage-tag">店铺</span>
+      </header>
+      <div class="stage-body">
+        <section class="function-group lead">
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/phone/list.html', '电话号码申请')">电话号码申请<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/auth/list.html', '平台店铺授权书')">平台店铺授权书<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/position-clone-list.html', '店铺岗位管理')">店铺岗位管理<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/wd-workflow.html', '售后挽单助手')">售后挽单助手<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/><rect x="2" y="3" width="20" height="18" rx="2"/></svg></span>基础资料</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/list.html', '平台商品列表')">平台商品列表<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/recruit/live-account.html', '直播账号')">直播账号<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/online-store.html', '线上门店')">线上门店<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+      </div>
+    </article>
+
+    <!-- 板块 2：基础运营 -->
+    <article class="stage-card" style="--stage-color:#8b6be8;--stage-soft:#f2edff;--group-color:#8b6be8;">
+      <header class="stage-head">
+        <span class="stage-number">2</span>
+        <div class="stage-title">
+          <h2>基础运营</h2>
+          <p>上新通知、商品上新与渠道佣金运营</p>
+        </div>
+        <span class="stage-tag">基础</span>
+      </header>
+      <div class="stage-body">
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 0 1-5.8-1.6"/></svg></span>上新通知</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/season-plan.html', '季度上市计划')">季度上市计划<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/product-listing.html', '商品上新列表')">商品上新列表<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></span>商品上新</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-shop-config.html', '店铺配置')">店铺配置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-scheduled-task.html', '定时任务')">定时任务<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-listing-record.html', '上新记录')">上新记录<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-product-offline.html', '商品下架')">商品下架<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-attr-perfect.html', '属性完善')">属性完善<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/title-optimize.html', '标题优化')">标题优化<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-shipping-template.html', '运费模版')">运费模版<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>价格管理</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-full-update.html', '商品全量更新')">商品全量更新<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-blacklist.html', '商品黑名单')">商品黑名单<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-price-task.html', '改价任务')">改价任务<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/ops-product-price-check.html', '抖音平台核价')">抖音平台核价<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/kuaishou-price-check.html', '非抖平台核价')">非抖平台核价<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group lead">
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/commission-manage.html', '达人佣金管理')">达人佣金管理<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>渠道品管理</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/channel-product.html', '渠道品配置')">渠道品配置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/channel-product.html?tab=price-check', '渠道品核价')">渠道品核价<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+      </div>
+    </article>
+
+    <!-- 板块 3：活动运营 -->
+    <article class="stage-card" style="--stage-color:#ff7849;--stage-soft:#fff1ea;--group-color:#ff7849;">
+      <header class="stage-head">
+        <span class="stage-number">3</span>
+        <div class="stage-title">
+          <h2>活动运营</h2>
+          <p>活动日历、报名准备、报名调整与国补</p>
+        </div>
+        <span class="stage-tag">活动</span>
+      </header>
+      <div class="stage-body">
+        <section class="function-group lead">
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-calendar.html', '活动日历')">活动日历<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m8 11 4 4 4-4"/><path d="M4 19h16"/></svg></span>报名准备</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-collector.html', '采集插件下载')">采集插件下载<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-credential.html', '店铺凭证配置')">店铺凭证配置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-credential.html?scope=all', '店铺凭证（全部）')">店铺凭证（全部）<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-config.html', '活动配置')">活动配置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-shopgroup.html', '店群配置')">店群配置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15l2 2 4-4"/></svg></span>活动报名</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-signup.html', '抖音活动报名')">抖音活动报名<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-signup.html?type=kuaishou', '快手超链报名')">快手超链报名<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-shopmanage.html', '店铺活动管理')">店铺活动管理<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>报名调整</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-signup.html?tab=cancel', '取消报名')">取消报名<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-negotiate.html', '活动议价')">活动议价<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-xhs-stock.html', '小红书库存自动上传')">小红书库存自动上传<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+        <section class="function-group">
+          <h3 class="group-title"><span class="group-icon"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></span>国补助手</h3>
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-selfitem.html', '创建自营商品')">创建自营商品<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-subsidy.html?tab=label', '修改国补标签')">修改国补标签<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/activity-subsidy.html?platform=kuaishou', '快手国补')">快手国补<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+      </div>
+    </article>
+
+    <!-- 板块 4：产品运营 -->
+    <article class="stage-card" style="--stage-color:#059669;--stage-soft:#ecfdf5;--group-color:#059669;">
+      <header class="stage-head">
+        <span class="stage-number">4</span>
+        <div class="stage-title">
+          <h2>产品运营</h2>
+          <p>详情页、换壳、拼款与素材加工</p>
+        </div>
+        <span class="stage-tag">产品</span>
+      </header>
+      <div class="stage-body">
+        <section class="function-group lead">
+          <div class="action-list">
+            <button class="action-item" type="button" onclick="openPage('pages/package/size-params.html', '详情页设置')">详情页设置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/product-shell.html', '商品换壳')">商品换壳<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/product-combo.html', '拼款配置')">拼款配置<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/link-optimize.html', '链接素材替换')">链接素材替换<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            <button class="action-item" type="button" onclick="openPage('pages/store-engine/image-process.html', '图片加工')">图片加工<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+          </div>
+        </section>
+      </div>
+    </article>
+  </section>
+</main>
+
+<script>
+  function openPage(page, title) {
+    if (window.top && window.top !== window) {
+      window.top.postMessage({ type: 'openTab', page: page, title: title }, '*');
+    } else if (window.parent) {
+      window.parent.postMessage({ type: 'openTab', page: page, title: title }, '*');
+    }
+  }
+</script>
+</body>
+</html>
