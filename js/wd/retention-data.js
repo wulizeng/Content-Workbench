@@ -564,11 +564,16 @@ var WD = (function () {
   // 判定维度参数：每个维度只有一个参数，形式为区间范围（上限为空表示无上限）
   // 店铺判定参数：三个进池维度（中类 / 销售件数 / 退货率倍数）+ 一张分档表。
   // 毛利率不再参与「是否挽单」，只用于定档；每档维护退款比例与最高退款金额。
+  // 同商品ID命中多档时的取值枚举（策略参数，生成方案时使用）
+  var TIER_PICK = { highest: '取最高档', lowest: '取最低档' };
+
   function tagDims(over) {
     var base = {
       rate:   { lo: 1.00, hi: 1.50 },
       sales:  { lo: 200,  hi: 5000 },
       midCat: { include: [], exclude: [] },
+      // 同一平台商品ID关联多款且落入不同档位时，生成挽单方案按哪一档取值
+      multiTier: 'lowest',
       tiers: [
         { code: 'L',  name: '低档', lo: 45, hi: 54,   refundRate: 5,  maxRefund: 5,  dailyCap: 200 },
         { code: 'YM', name: '中档', lo: 54, hi: 63,   refundRate: 8,  maxRefund: 15, dailyCap: 500 },
@@ -578,6 +583,7 @@ var WD = (function () {
     if (!over) return base;
     Object.keys(over).forEach(function(k) {
       if (k === 'tiers') { if (over.tiers && over.tiers.length) base.tiers = over.tiers; return; }
+      if (k === 'multiTier') { if (over.multiTier) base.multiTier = over.multiTier; return; }
       if (base[k]) Object.assign(base[k], over[k]);
     });
     return base;
@@ -729,6 +735,7 @@ var WD = (function () {
           sales:  pick('sales', 'minShip', 200, 5000, null),
           midCat: { include: (d.midCat && d.midCat.include) || [],
                     exclude: (d.midCat && d.midCat.exclude) || [] },
+          multiTier: (d.multiTier === 'highest' || d.multiTier === 'lowest') ? d.multiTier : 'lowest',
           tiers: tiers
         };
         delete r.dims.margin;
@@ -1056,9 +1063,16 @@ var WD = (function () {
         });
       }
     });
+    // 演示：同一平台商品ID关联两款且两款分属不同档位（双款共用一条售卖链接），
+    // 用于验证策略参数「同商品ID多档取值」在生成方案时的归并效果
+    push({
+      id: 'DY_3829988001', sku: 'SN-26A-1002-A',
+      multiSku: ['SN-26A-1002', 'SN-26A-1005'],
+      title: '森马 针织上衣 双款共用链接', mid: '针织上衣', brand: '森马',
+      shopCode: 'DY-S001', shopName: '森马旗舰店', price: 156, status: '在售'
+    });
     return out;
   })();
-
   function platItemById(id) {
     return PLAT_ITEMS.filter(function(x) { return x.id === id; })[0] || null;
   }
@@ -1082,10 +1096,12 @@ var WD = (function () {
   // 抖店存量导入方案：已下线，与分组方案覆盖同一批商品，仅保留追溯
   var LEGACY_PLAN = { id: 'WD20261020001', isLegacy: true, brand: '森马', tier: '—', band: '全店', ratio: 10, cap: 10, dailyBudget: 5000, freq: '1_per_after_sale_order', reasons: ['无理由', '商品品质'], group: 'NONE', status: 'ACTIVE', planStatus: 'DISABLED', itemCnt: 512, physicalCnt: 6, prevId: '', guard: false, reason: '存量全店统一方案已下线：与分店铺分组方案覆盖同一批商品，保留追溯', updated: '2026-10-26 10:30' };
 
-  // 某款商品在平台侧的链接清单（PLAT_ITEMS 按 SKU_LABELS 行生成 A/B 两条链接）
+  // 某款商品在平台侧的链接清单（PLAT_ITEMS 按 SKU_LABELS 行生成 A/B 两条链接；multiSku 为多款共用同一商品ID的链接）
   function platItemsOfSku(r) {
     return PLAT_ITEMS.filter(function(x) {
-      return x.shopCode === r.shopCode && (x.sku === r.sku + '-A' || x.sku === r.sku + '-B');
+      if (x.shopCode !== r.shopCode) return false;
+      if (x.multiSku && x.multiSku.indexOf(r.sku) >= 0) return true;
+      return x.sku === r.sku + '-A' || x.sku === r.sku + '-B';
     });
   }
   function generatePlans() {
@@ -1093,17 +1109,47 @@ var WD = (function () {
     TAG_SHOPS.forEach(function(sh) {
       var rule = ruleForShop(sh.code);
       if (!rule) return;
+      var pick = (rule.dims.multiTier === 'highest' || rule.dims.multiTier === 'lowest') ? rule.dims.multiTier : 'lowest';
+      // 归并优先序：取最高档 → 高→中→低；取最低档 → 低→中→高
+      var prio = pick === 'highest' ? GEN_TIER_ORDER : GEN_TIER_ORDER.slice().reverse();
+      var tiers = rule.dims.tiers || [];
+      // 1）按档位汇总该店挽单商品的平台链接，记录每个商品ID命中了哪些档
+      var link = {};
       GEN_TIER_ORDER.forEach(function(code) {
-        var t = (rule.dims.tiers || []).filter(function(x) { return x.code === code; })[0];
+        if (!tiers.filter(function(x) { return x.code === code; })[0]) return;
+        SKU_LABELS.filter(function(r) { return r.shopCode === sh.code && r.tag === 'WD' && r.tier === code; })
+          .forEach(function(r) {
+            platItemsOfSku(r).forEach(function(x) {
+              var rec = link[x.id] || (link[x.id] = { item: x, tiers: [] });
+              if (rec.tiers.indexOf(code) < 0) rec.tiers.push(code);
+            });
+          });
+      });
+      // 2）同一商品ID命中多档时，按策略参数归到唯一档位（一个商品ID只能配一份挽留规则）
+      var owner = {}, byTierConflict = { YH: 0, YM: 0, L: 0 };
+      Object.keys(link).forEach(function(id) {
+        var ts = link[id].tiers, chosen = ts[0];
+        if (ts.length > 1) {
+          for (var i = 0; i < prio.length; i++) { if (ts.indexOf(prio[i]) >= 0) { chosen = prio[i]; break; } }
+          byTierConflict[chosen] = (byTierConflict[chosen] || 0) + 1;
+        }
+        owner[id] = chosen;
+      });
+      // 3）每个档位一条方案：商品范围 = 归属该档的平台商品
+      GEN_TIER_ORDER.forEach(function(code) {
+        var t = tiers.filter(function(x) { return x.code === code; })[0];
         if (!t) return;
-        var rows = SKU_LABELS.filter(function(r) { return r.shopCode === sh.code && r.tag === 'WD' && r.tier === code; });
-        if (!rows.length) return;
-        seq += 1;
-        var itemIds = [];
-        rows.forEach(function(r) {
-          platItemsOfSku(r).forEach(function(x) { if (itemIds.indexOf(x.id) < 0) itemIds.push(x.id); });
+        var itemIds = [], skus = [];
+        Object.keys(owner).forEach(function(id) {
+          if (owner[id] !== code) return;
+          itemIds.push(id);
+          var base = String(link[id].item.sku || '').replace(/-[AB]$/, '');
+          if (base && skus.indexOf(base) < 0) skus.push(base);
         });
+        if (!itemIds.length) return;
+        seq += 1;
         var st = GEN_SYNC_DEMO[sh.code + '|' + code] || 'ACTIVE';
+        var cf = byTierConflict[code] || 0;
         out.push({
           id: 'WD' + GEN_DAY + String(seq).padStart(3, '0'),
           gen: true, ruleId: rule.id,
@@ -1113,10 +1159,11 @@ var WD = (function () {
           dailyBudget: 0, freq: '1_per_after_sale_order',
           reasons: ['无理由原因', '其他原因'], group: 'A_model',
           status: st,
-          itemCnt: rows.length, physicalCnt: Math.max(1, Math.ceil(itemIds.length / RULES.split.maxItems)),
-          skus: rows.map(function(r) { return r.sku; }), itemIds: itemIds,
+          itemCnt: skus.length, physicalCnt: Math.max(1, Math.ceil(itemIds.length / RULES.split.maxItems)),
+          skus: skus, itemIds: itemIds, conflictCnt: cf,
           prevId: '', guard: true,
-          reason: '按挽单商品池「' + sh.name + ' × ' + t.name + '」生成，退款参数取自策略 ' + rule.id + ' 的分档规则',
+          reason: '按挽单商品池「' + sh.name + ' × ' + t.name + '」生成，退款参数取自策略 ' + rule.id + ' 的分档规则'
+            + (cf ? '；' + cf + ' 个商品ID关联多款且命中多个档位，已按' + (pick === 'highest' ? '最高档' : '最低档') + '归入本方案' : ''),
           updated: st === 'VERIFY_FAILED' ? '2026-10-28 10:00' : GEN_AT
         });
       });
@@ -1378,6 +1425,7 @@ var WD = (function () {
     PLAN_STATUS: PLAN_STATUS, PLAN_SYNC_STATUS: PLAN_SYNC_STATUS, syncStatusOf: syncStatusOf, syncFailReason: syncFailReason, initPlans: initPlans,
     persistPlans: persistPlans, reloadPlans: reloadPlans, resetPlans: resetPlans, regeneratePlans: regeneratePlans,
     TAG_RULES: TAG_RULES, TAG_SHOPS: TAG_SHOPS, TAG_STATUS: TAG_STATUS, TAG_RULE_TPL: TAG_RULE_TPL, tagDims: tagDims,
+    TIER_PICK: TIER_PICK,
     persistTagRules: persistTagRules, reloadTagRules: reloadTagRules, resetTagRules: resetTagRules,
     RUN_BATCHES: RUN_BATCHES, RUN_STATUS: RUN_STATUS, RUN_ACTION: RUN_ACTION, RUN_TIER_NAME: RUN_TIER_NAME,
     tagRuns: tagRuns, tagRunsOfRule: tagRunsOfRule, tagRunById: tagRunById, runImpact: runImpact,

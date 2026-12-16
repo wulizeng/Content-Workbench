@@ -194,7 +194,7 @@
   </div>
 </div>
 
-<script src="../../js/wd/retention-data.js?v=20261120f"></script>
+<script src="../../js/wd/retention-data.js?v=20261120g"></script>
 <script>
 function esc(s) {
   if (s === null || s === undefined) return '';
@@ -243,7 +243,9 @@ var DIMS = [
   { key: 'sales',  dim: '销售件数', name: '销售件数判定区间', unit: '件', step: 1, dec: 0,
     note: '按发货口径统计的近 30 天销售件数落在区间内才挽单；上限用于排除销量过高、无需补偿的款' },
   { key: 'midCat', dim: '商品中类', name: '中类包含/排除规则', type: 'list',
-    note: '仅包含列表内的商品中类参与判定（包含留空表示不限中类）；排除列表内的中类一律不挽单，排除优先于包含' }
+    note: '仅包含列表内的商品中类参与判定（包含留空表示不限中类）；排除列表内的中类一律不挽单，排除优先于包含' },
+  { key: 'multiTier', dim: '多档归一', name: '同商品ID多档取值', type: 'enum',
+    note: '一个平台商品ID关联多款且判入不同档位时，同一商品ID只能配一份挽留规则，按所选档位归并生成方案' }
 ];
 
 // 分档表：毛利率只用于定档，不再参与是否挽单；每档维护区间、退款比例与最高退款金额
@@ -302,6 +304,15 @@ function rangeCtl(g) {
     + '<span class="unit">' + g.unit + '</span></div>';
 }
 
+/* 枚举型参数控件（单值，不属于区间） */
+function enumCtl(g) {
+  var cur = draft.dims[g.key];
+  if (!editing) return '<span class="ro">' + esc(WD.TIER_PICK[cur] || cur) + '</span>';
+  return '<select data-path="' + g.key + '">' + Object.keys(WD.TIER_PICK).map(function(k) {
+    return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(WD.TIER_PICK[k]) + '</option>';
+  }).join('') + '</select>';
+}
+
 function shopNameOf(code) {
   var s = WD.TAG_SHOPS.filter(function(x) { return x.code === code; })[0];
   return s ? s.name : '';
@@ -342,7 +353,7 @@ function renderDims() {
   document.getElementById('dimBody').innerHTML = DIMS.map(function(g) {
     return '<tr><td class="dim-name">' + esc(g.dim) + '</td>'
       + '<td class="p-name">' + esc(g.name) + '</td>'
-      + '<td class="p-val">' + (g.type === 'list' ? listCtl(g) : rangeCtl(g)) + '</td>'
+      + '<td class="p-val">' + (g.type === 'list' ? listCtl(g) : (g.type === 'enum' ? enumCtl(g) : rangeCtl(g))) + '</td>'
       + '<td class="p-note">' + esc(g.note) + '</td></tr>';
   }).join('');
 }
@@ -395,7 +406,7 @@ function renderTiers() {
 }
 
 /* 日志中的变动对象统一转为中文（不得出现内部字段名） */
-var OBJ_LABEL = { 'dims.rate': '退货率', 'dims.sales': '销售件数', 'dims.margin': '毛利率', 'dims.midCat': '商品中类', '分档规则': '分档规则', base: '基本信息', status: '方案状态', '策略状态': '方案状态' };
+var OBJ_LABEL = { 'dims.rate': '退货率', 'dims.sales': '销售件数', 'dims.margin': '毛利率', 'dims.midCat': '商品中类', 'dims.multiTier': '多档归一', '分档规则': '分档规则', base: '基本信息', status: '方案状态', '策略状态': '方案状态' };
 function renderTimeline() {
   var list = draft.audit || [];
   document.getElementById('timeline').innerHTML = list.length ? list.map(function(a) {
@@ -503,6 +514,10 @@ function checkGuards() {
       var inc = (v && v.include) || [], exc = (v && v.exclude) || [];
       var conflict = inc.filter(function(x) { return exc.indexOf(x) >= 0; });
       if (conflict.length) errs.push(g.dim + '「' + conflict.join('、') + '」同时出现在包含与排除中，请移除其一');
+      return;
+    }
+    if (g.type === 'enum') {
+      if (!WD.TIER_PICK[v]) errs.push(g.dim + '需选择取值');
       return;
     }
     if (!(Number(v.lo) > 0)) errs.push(g.dim + '区间下界必须大于 0');
@@ -629,6 +644,10 @@ function diffDraft() {
       }
       return;
     }
+    if (g.type === 'enum') {
+      if (a !== b) out.push({ obj: 'dims.' + g.key, txt: (WD.TIER_PICK[a] || a) + ' → ' + (WD.TIER_PICK[b] || b) });
+      return;
+    }
     if (a.lo !== b.lo || a.hi !== b.hi) {
       out.push({ obj: 'dims.' + g.key, txt: g.dim + '判定区间 ' + bound(a.lo, g.unit, g.dec) + ' ~ ' + bound(a.hi, g.unit, g.dec)
         + ' → ' + bound(b.lo, g.unit, g.dec) + ' ~ ' + bound(b.hi, g.unit, g.dec) });
@@ -750,7 +769,8 @@ document.getElementById('dimBody').addEventListener('change', function(e) {
   if (!el || !editing) return;
   var ks = el.dataset.path.split('.');
   var g = DIMS.filter(function(x) { return x.key === ks[0]; })[0];
-  if (g && g.type === 'list') draft.dims[ks[0]][ks[1]] = splitList(el.value);
+  if (ks.length === 1) draft.dims[ks[0]] = el.value;                    // 枚举型单值
+  else if (g && g.type === 'list') draft.dims[ks[0]][ks[1]] = splitList(el.value);
   else draft.dims[ks[0]][ks[1]] = el.value === '' ? null : parseFloat(el.value);
   renderDims();
   checkGuards();
