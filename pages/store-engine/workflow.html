@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模块工作流</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    :root { --panorama-ink: #172033; --panorama-line: #e7ebf4; --panorama-accent: #5b6cf5; }
+
+    body {
+      min-width: 0; margin: 0; color: var(--panorama-ink);
+      background:
+        radial-gradient(1100px 480px at 90% -10%, rgba(139, 107, 232, .14), transparent 60%),
+        radial-gradient(820px 460px at 4% 2%, rgba(59, 130, 246, .12), transparent 55%),
+        radial-gradient(760px 520px at 60% 120%, rgba(255, 120, 73, .08), transparent 60%),
+        linear-gradient(180deg, #f7f9ff 0, #f2f5fc 45%, #edf1f9 100%);
+    }
+    button { font: inherit; }
+    .page-wrap { width: 100%; max-width: 1680px; min-height: 100%; margin: 0 auto; padding: 26px 30px 52px; }
+
+    .hero {
+      position: relative; min-height: 0; margin-bottom: 18px; padding: 22px 300px 22px 28px; overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, .75); border-radius: 22px;
+      background: linear-gradient(120deg, #ffffff 0 42%, #f3f6ff 100%);
+      box-shadow: 0 24px 54px -26px rgba(60, 72, 120, .4), inset 0 1px 0 rgba(255, 255, 255, .7);
+    }
+    .hero::before, .hero::after { content: ""; position: absolute; pointer-events: none; }
+    .hero::before { top: -90px; right: 6px; width: 360px; height: 230px; opacity: .5;
+      background: conic-gradient(from 210deg, rgba(91, 108, 245, .16), rgba(32, 169, 223, .12), rgba(139, 107, 232, .16), rgba(91, 108, 245, .16));
+      filter: blur(6px); border-radius: 50%; transform: rotate(15deg); }
+    .hero::after { left: 0; right: 0; top: 0; height: 3px;
+      background: linear-gradient(90deg, #3b82f6, #8b6be8 40%, #ff7849 70%, #059669); opacity: .9; }
+    .hero-copy { position: relative; z-index: 2; max-width: 820px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 9px;
+      color: var(--panorama-accent); font-size: 11.5px; font-weight: 800; letter-spacing: .14em; }
+    .eyebrow::before { content: ""; width: 20px; height: 2px; border-radius: 99px; background: currentColor; }
+    .hero h1 { margin: 0 0 6px; font-size: 23px; line-height: 1.2; font-weight: 850; letter-spacing: -.025em;
+      background: linear-gradient(92deg, #3f34c9 0, #5b6cf5 45%, #8b6be8 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero p { max-width: 780px; margin: 0; color: #59657c; font-size: 12.5px; line-height: 1.65; }
+
+    .workflow { display: grid; grid-template-columns: repeat(auto-fill, minmax(324px, 1fr)); gap: 20px; align-items: stretch; }
+
+    .stage-card {
+      display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+      border: 1px solid var(--panorama-line); border-radius: 20px;
+      background: linear-gradient(180deg, #ffffff, #fbfcff);
+      box-shadow: 0 20px 42px -30px rgba(40, 54, 94, .6);
+      transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+      animation: stage-in .42s ease-out both;
+    }
+    .stage-card:nth-of-type(2) { animation-delay: .06s; }
+    .stage-card:nth-of-type(3) { animation-delay: .12s; }
+    .stage-card:nth-of-type(4) { animation-delay: .18s; }
+    .stage-card:hover { transform: translateY(-5px);
+      border-color: color-mix(in srgb, var(--stage-color) 32%, var(--panorama-line));
+      box-shadow: 0 30px 54px -28px color-mix(in srgb, var(--stage-color) 46%, rgba(40, 54, 94, .45)); }
+
+    .stage-head { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px;
+      min-height: 82px; padding: 15px 16px 15px 18px; border-bottom: 1px solid #eef1f8;
+      background: linear-gradient(120deg, color-mix(in srgb, var(--stage-color) 11%, #fff), #ffffff 72%); }
+    .stage-head::after { content: ""; position: absolute; inset: 0 0 auto; height: 4px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--stage-color) 78%, #fff), var(--stage-color)); opacity: .92; }
+    .stage-number { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: #fff;
+      background: linear-gradient(145deg, color-mix(in srgb, var(--stage-color) 82%, #fff), var(--stage-color));
+      box-shadow: 0 10px 18px color-mix(in srgb, var(--stage-color) 32%, transparent); font-size: 15px; font-weight: 850; }
+    .stage-title { min-width: 0; align-self: center; }
+    .stage-title h2 { margin: 0 0 3px; color: #182238; font-size: 15.5px; line-height: 1.35; font-weight: 800; }
+    .stage-title p { margin: 0; color: #7a8598; font-size: 11.5px; line-height: 1.45; }
+    .stage-tag { align-self: start; min-width: 60px; margin: -15px -16px 0 0; padding: 9px 12px 8px;
+      border-radius: 0 0 0 12px; color: color-mix(in srgb, var(--stage-color) 78%, #1f2937);
+      background: color-mix(in srgb, var(--stage-color) 13%, #fff); font-size: 11px; font-weight: 800; text-align: center; letter-spacing: .02em; }
+
+    .stage-body { flex: 1 1 auto; padding: 16px 16px 18px; }
+    .function-group + .function-group { margin-top: 16px; }
+    .group-title { display: flex; align-items: center; gap: 9px; margin: 0 0 10px;
+      color: color-mix(in srgb, var(--group-color) 74%, #1f2937); font-size: 12.5px; line-height: 1.4; font-weight: 780; }
+    .group-title::after { content: ""; flex: 1; height: 1px;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--group-color) 24%, #fff), transparent); }
+
+    .action-list { display: grid; gap: 8px; }
+    .action-item { position: relative; display: flex; align-items: center; width: 100%; min-height: 44px; padding: 9px 12px;
+      border: 1px solid #eef1f8; border-radius: 12px; color: #2c3550;
+      background: linear-gradient(100deg, #fbfcff, #f5f8fd); font-size: 12.5px; font-weight: 600; text-align: left;
+      cursor: pointer; touch-action: manipulation; overflow: hidden;
+      transition: transform .16s ease, border-color .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
+    .action-item .action-arrow { width: 20px; height: 20px; margin-left: auto; flex: 0 0 auto; border-radius: 50%;
+      color: color-mix(in srgb, var(--group-color) 55%, #97a0b5); background: color-mix(in srgb, var(--group-color) 9%, #fff);
+      fill: none; stroke: currentColor; stroke-width: 2; transition: color .2s ease, background .2s ease, transform .2s ease; }
+    .action-item:hover { transform: translateX(3px); color: #17213a;
+      border-color: color-mix(in srgb, var(--group-color) 46%, #dfe4ee);
+      background: linear-gradient(100deg, color-mix(in srgb, var(--group-color) 11%, #fff), color-mix(in srgb, var(--group-color) 3%, #fff));
+      box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--group-color) 60%, transparent); }
+    .action-item:hover .action-arrow { color: #fff; background: var(--group-color); transform: translateX(2px); }
+    .action-item:active { transform: translateX(1px); background: color-mix(in srgb, var(--group-color) 14%, #fff); }
+    .action-item:focus-visible { outline: 3px solid color-mix(in srgb, var(--group-color) 40%, transparent); outline-offset: 2px; }
+
+    @keyframes stage-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    @media (max-width: 1280px) {
+      .page-wrap { padding: 22px 22px 42px; }
+      .workflow { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+      .hero { padding-right: 240px; }
+      .stage-tag { display: none; }
+    }
+    @media (max-width: 980px) {
+      .hero { padding-right: 180px; }
+      .workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    }
+    @media (max-width: 640px) {
+      body { background: #f4f6fb; }
+      .page-wrap { padding: 14px 14px 30px; }
+      .hero { padding: 18px 18px; border-radius: 18px; }
+      .hero::after { display: none; }
+      .hero h1 { font-size: 20px; }
+      .workflow { grid-template-columns: 1fr; gap: 14px; }
+      .stage-card { border-radius: 16px; }
+      .stage-head { min-height: 78px; }
+      .action-item { min-height: 46px; font-size: 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+<main class="page-wrap">
+  <script src="../../js/auth.js"></script>
+  <script>
+    if (!Auth.requireAuth()) {}
+
+    // 各模块工作流配置：卡片=阶段，groups=分组，items=菜单入口（page 为工作台根相对路径）
+    var WORKFLOWS = {
+      shop: {
+        name: '店铺管理', eyebrow: 'SHOP MANAGEMENT', color: '#3b82f6', soft: '#eaf2ff',
+        intro: '店铺管理按「岗位与资质 → 售后挽单 → 基础资料」推进：先完成电话、授权书与岗位权限就绪，再进入挽单运营，基础资料沉淀商品与门店主数据。点击任一节点即可直达对应工作台。',
+        cards: [
+          { tag: '资质', title: '岗位与资质', desc: '电话、授权书与店铺岗位权限', groups: [
+            { items: [
+              { label: '电话号码申请', page: 'pages/phone/list.html' },
+              { label: '平台店铺授权书', page: 'pages/auth/list.html' },
+              { label: '店铺岗位管理', page: 'pages/store-engine/position-clone-list.html' }
+            ]}
+          ]},
+          { tag: '挽单', title: '售后与挽单', desc: '售后挽单全流程枢纽', groups: [
+            { items: [ { label: '售后挽单助手', page: 'pages/store-engine/wd-workflow.html' } ]}
+          ]},
+          { tag: '资料', title: '基础资料', desc: '商品、账号与门店主数据', groups: [
+            { items: [
+              { label: '平台商品列表', page: 'pages/store-engine/list.html' },
+              { label: '直播账号', page: 'pages/recruit/live-account.html' },
+              { label: '线上门店', page: 'pages/store-engine/online-store.html' }
+            ]}
+          ]}
+        ]
+      },
+      base: {
+        name: '基础运营', eyebrow: 'BASIC OPERATIONS', color: '#8b6be8', soft: '#f2edff',
+        intro: '基础运营串起「上新通知 → 商品上新 → 价格管理 → 渠道·佣金」的日常链路：先对齐上市计划与上新，再维护商品与属性，随后统一控价核价，最后管理渠道品与达人佣金。',
+        cards: [
+          { tag: '通知', title: '上新通知', desc: '上市计划与上新列表', groups: [
+            { items: [
+              { label: '季度上市计划', page: 'pages/store-engine/season-plan.html' },
+              { label: '商品上新列表', page: 'pages/store-engine/product-listing.html' }
+            ]}
+          ]},
+          { tag: '上新', title: '商品上新', desc: '上新配置、定时任务与上下架', groups: [
+            { items: [
+              { label: '店铺配置', page: 'pages/store-engine/ops-shop-config.html' },
+              { label: '定时任务', page: 'pages/store-engine/ops-scheduled-task.html' },
+              { label: '上新记录', page: 'pages/store-engine/ops-listing-record.html' },
+              { label: '商品下架', page: 'pages/store-engine/ops-product-offline.html' },
+              { label: '属性完善', page: 'pages/package/list.html' },
+              { label: '标题优化', page: 'pages/store-engine/title-optimize.html' },
+              { label: '运费模版', page: 'pages/store-engine/ops-shipping-template.html' }
+            ]}
+          ]},
+          { tag: '控价', title: '价格管理', desc: '全量更新、改价与平台核价', groups: [
+            { items: [
+              { label: '商品全量更新', page: 'pages/store-engine/ops-full-update.html' },
+              { label: '商品黑名单', page: 'pages/store-engine/ops-blacklist.html' },
+              { label: '改价任务', page: 'pages/store-engine/ops-price-task.html' },
+              { label: '抖音平台核价', page: 'pages/store-engine/ops-product-price-check.html' },
+              { label: '非抖平台核价', page: 'pages/store-engine/kuaishou-price-check.html' }
+            ]}
+          ]},
+          { tag: '渠道', title: '渠道·佣金', desc: '渠道品维护与达人佣金', groups: [
+            { items: [
+              { label: '达人佣金管理', page: 'pages/store-engine/commission-manage.html' },
+              { label: '渠道品配置', page: 'pages/store-engine/channel-product.html' },
+              { label: '渠道品核价', page: 'pages/store-engine/channel-product.html?tab=price-check' }
+            ]}
+          ]}
+        ]
+      },
+      activity: {
+        name: '活动运营', eyebrow: 'ACTIVITY OPERATIONS', color: '#ff7849', soft: '#fff1ea',
+        intro: '活动运营按「报名准备 → 活动报名 → 报名调整 → 国补助手」编排：先备齐凭证与配置，再报名各平台活动，随后处理议价与取消等调整，最后维护国补商品与标签。',
+        cards: [
+          { tag: '准备', title: '报名准备', desc: '日历、采集、凭证与配置', groups: [
+            { items: [
+              { label: '活动日历', page: 'pages/store-engine/activity-calendar.html' },
+              { label: '采集插件下载', page: 'pages/store-engine/activity-collector.html' },
+              { label: '店铺凭证配置', page: 'pages/store-engine/activity-credential.html' },
+              { label: '店铺凭证（全部）', page: 'pages/store-engine/activity-credential.html?scope=all' },
+              { label: '活动配置', page: 'pages/store-engine/activity-config.html' },
+              { label: '店群配置', page: 'pages/store-engine/activity-shopgroup.html' }
+            ]}
+          ]},
+          { tag: '报名', title: '活动报名', desc: '各平台活动报名执行', groups: [
+            { items: [
+              { label: '抖音活动报名', page: 'pages/store-engine/activity-signup.html' },
+              { label: '快手超链报名', page: 'pages/store-engine/activity-signup.html?type=kuaishou' },
+              { label: '店铺活动管理', page: 'pages/store-engine/activity-shopmanage.html' }
+            ]}
+          ]},
+          { tag: '调整', title: '报名调整', desc: '取消、议价与库存同步', groups: [
+            { items: [
+              { label: '取消报名', page: 'pages/store-engine/activity-signup.html?tab=cancel' },
+              { label: '活动议价', page: 'pages/store-engine/activity-negotiate.html' },
+              { label: '小红书库存自动上传', page: 'pages/store-engine/activity-xhs-stock.html' }
+            ]}
+          ]},
+          { tag: '国补', title: '国补助手', desc: '自营商品与国补标签维护', groups: [
+            { items: [
+              { label: '创建自营商品', page: 'pages/store-engine/activity-selfitem.html' },
+              { label: '修改国补标签', page: 'pages/store-engine/activity-subsidy.html?tab=label' },
+              { label: '快手国补', page: 'pages/store-engine/activity-subsidy.html?platform=kuaishou' }
+            ]}
+          ]}
+        ]
+      },
+      product: {
+        name: '产品运营', eyebrow: 'PRODUCT OPERATIONS', color: '#059669', soft: '#ecfdf5',
+        intro: '产品运营按「详情页配置 → 商品形态 → 素材加工」打磨产品：先设置详情页与属性，再处理换壳拼款等商品形态，最后完成链接素材替换与图片加工。',
+        cards: [
+          { tag: '详情页', title: '详情页配置', desc: '详情页与属性设置', groups: [
+            { items: [ { label: '详情页设置', page: 'pages/package/size-params.html' } ]}
+          ]},
+          { tag: '形态', title: '商品形态', desc: '换壳与拼款组合', groups: [
+            { items: [
+              { label: '商品换壳', page: 'pages/store-engine/product-shell.html' },
+              { label: '拼款配置', page: 'pages/store-engine/product-combo.html' }
+            ]}
+          ]},
+          { tag: '素材', title: '素材加工', desc: '链接素材与图片处理', groups: [
+            { items: [
+              { label: '链接素材替换', page: 'pages/store-engine/link-optimize.html' },
+              { label: '图片加工', page: 'pages/store-engine/image-process.html' }
+            ]}
+          ]}
+        ]
+      }
+    };
+
+    var params = new URLSearchParams(location.search);
+    var key = WORKFLOWS[params.get('module')] ? params.get('module') : 'shop';
+    var wf = WORKFLOWS[key];
+
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+    document.title = wf.name + '工作流';
+    if (window.parent) { window.parent.postMessage({ type: 'breadcrumb', text: '店铺引擎 <span>/</span> ' + wf.name + '工作流' }, '*'); }
+
+    var cardsHtml = wf.cards.map(function (c, i) {
+      var groups = c.groups.map(function (g) {
+        var items = g.items.map(function (it) {
+          return '<button class="action-item" type="button" onclick="openPage(\'' + it.page + '\', \'' + esc(it.label) + '\')">' +
+            esc(it.label) +
+            '<svg class="action-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>';
+        }).join('');
+        var title = g.title ? '<h3 class="group-title">' + esc(g.title) + '</h3>' : '';
+        return '<section class="function-group">' + title + '<div class="action-list">' + items + '</div></section>';
+      }).join('');
+      return '<article class="stage-card" style="--stage-color:' + wf.color + ';--stage-soft:' + wf.soft + ';--group-color:' + wf.color + ';">' +
+        '<header class="stage-head">' +
+          '<span class="stage-number">' + (i + 1) + '</span>' +
+          '<div class="stage-title"><h2>' + esc(c.title) + '</h2><p>' + esc(c.desc) + '</p></div>' +
+          '<span class="stage-tag">' + esc(c.tag) + '</span>' +
+        '</header>' +
+        '<div class="stage-body">' + groups + '</div>' +
+      '</article>';
+    }).join('');
+
+    document.querySelector('.page-wrap').insertAdjacentHTML('beforeend',
+      '<section class="hero">' +
+        '<div class="hero-copy">' +
+          '<div class="eyebrow">' + esc(wf.eyebrow) + '</div>' +
+          '<h1>' + esc(wf.name) + '工作流</h1>' +
+          '<p>' + esc(wf.intro) + '</p>' +
+        '</div>' +
+      '</section>' +
+      '<section class="workflow" aria-label="' + esc(wf.name) + '工作流">' + cardsHtml + '</section>'
+    );
+
+    function openPage(page, title) {
+      var msg = { type: 'openTab', page: page, title: title };
+      if (window.top && window.top !== window) { window.top.postMessage(msg, '*'); }
+      else if (window.parent) { window.parent.postMessage(msg, '*'); }
+    }
+  </script>
+</main>
+</body>
+</html>

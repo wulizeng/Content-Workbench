@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>模块菜单</title>
+  <link rel="stylesheet" href="../../css/style.css">
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); }
+
+    .hub { display: flex; flex-direction: column; height: 100vh; }
+
+    .hub-head {
+      flex: 0 0 auto; padding: 16px 20px 0;
+      background: #fff; border-bottom: 1px solid var(--border);
+    }
+    .hub-title { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .hub-badge {
+      display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto;
+      border-radius: 9px; color: #fff; font-size: 12px; font-weight: 700;
+      background: linear-gradient(135deg, #4a3ec8, #7c6cf5);
+      box-shadow: 0 6px 14px rgba(91, 108, 245, .28);
+    }
+    .hub-name { font-size: 17px; font-weight: 750; color: var(--text); }
+    .hub-desc { color: var(--text-muted); font-size: 12.5px; margin-left: 2px; }
+
+    .hub-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+    .hub-tab {
+      position: relative; display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 16px; border: none; background: transparent; color: var(--text-secondary);
+      font-size: 13.5px; font-weight: 600; cursor: pointer; border-radius: 9px 9px 0 0;
+      transition: color .18s ease, background .18s ease;
+    }
+    .hub-tab:hover { color: var(--primary); background: var(--primary-50); }
+    .hub-tab.active { color: var(--primary); }
+    .hub-tab.active::after {
+      content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2.5px;
+      border-radius: 3px 3px 0 0; background: linear-gradient(90deg, var(--primary), #a78bfa);
+    }
+    .hub-tab .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; }
+
+    .hub-frame { flex: 1 1 auto; width: 100%; border: 0; display: block; background: var(--bg); }
+    .hub-empty { flex: 1 1 auto; display: grid; place-items: center; color: var(--text-muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="hub">
+  <div class="hub-head">
+    <div class="hub-title">
+      <span class="hub-badge" id="hubBadge">模块</span>
+      <span class="hub-name" id="hubName"></span>
+      <span class="hub-desc">切换页签进入本模块下的具体功能菜单</span>
+    </div>
+    <div class="hub-tabs" role="tablist" id="hubTabs"></div>
+  </div>
+  <div id="hubBody" style="display:flex;flex:1 1 auto;min-height:0;"></div>
+</div>
+
+<script src="../../js/auth.js"></script>
+<script>
+  if (!Auth.requireAuth()) {}
+
+  // 各二级分组菜单 → tab 页 hub 配置（页面均位于 pages/store-engine/ 下）
+  var MODULES = {
+    notice:  { crumb: '基础运营', badge: '通知', name: '上新通知', tabs: [
+      { label: '季度上市计划', src: 'season-plan.html' },
+      { label: '商品上新列表', src: 'product-listing.html' }
+    ]},
+    goods:   { crumb: '基础运营', badge: '上新', name: '商品上新', tabs: [
+      { label: '店铺配置', src: 'ops-shop-config.html' },
+      { label: '定时任务', src: 'ops-scheduled-task.html' },
+      { label: '上新记录', src: 'ops-listing-record.html' },
+      { label: '商品下架', src: 'ops-product-offline.html' },
+      { label: '属性完善', src: '../package/list.html' },
+      { label: '标题优化', src: 'title-optimize.html' },
+      { label: '运费模版', src: 'ops-shipping-template.html' }
+    ]},
+    price:   { crumb: '基础运营', badge: '控价', name: '价格管理', tabs: [
+      { label: '商品全量更新', src: 'ops-full-update.html' },
+      { label: '商品黑名单', src: 'ops-blacklist.html' },
+      { label: '改价任务', src: 'ops-price-task.html' },
+      { label: '抖音平台核价', src: 'ops-product-price-check.html' },
+      { label: '非抖平台核价', src: 'kuaishou-price-check.html' }
+    ]},
+    channel: { crumb: '基础运营', badge: '渠道', name: '渠道品管理', tabs: [
+      { label: '渠道品配置', src: 'channel-product.html' },
+      { label: '渠道品核价', src: 'channel-product.html?tab=price-check' }
+    ]},
+    base:    { crumb: '店铺管理', badge: '资料', name: '基础资料', tabs: [
+      { label: '平台商品列表', src: 'list.html' },
+      { label: '直播账号', src: '../recruit/live-account.html' },
+      { label: '线上门店', src: 'online-store.html' }
+    ]},
+    prepare: { crumb: '活动运营', badge: '准备', name: '报名准备', tabs: [
+      { label: '采集插件下载', src: 'activity-collector.html' },
+      { label: '店铺凭证配置', src: 'activity-credential.html' },
+      { label: '店铺凭证（全部）', src: 'activity-credential.html?scope=all' },
+      { label: '活动配置', src: 'activity-config.html' },
+      { label: '店群配置', src: 'activity-shopgroup.html' }
+    ]},
+    signup:  { crumb: '活动运营', badge: '报名', name: '活动报名', tabs: [
+      { label: '抖音活动报名', src: 'activity-signup.html' },
+      { label: '快手超链报名', src: 'activity-signup.html?type=kuaishou' },
+      { label: '店铺活动管理', src: 'activity-shopmanage.html' }
+    ]},
+    adjust:  { crumb: '活动运营', badge: '调整', name: '报名调整', tabs: [
+      { label: '取消报名', src: 'activity-signup.html?tab=cancel' },
+      { label: '活动议价', src: 'activity-negotiate.html' },
+      { label: '小红书库存自动上传', src: 'activity-xhs-stock.html' }
+    ]},
+    subsidy: { crumb: '活动运营', badge: '国补', name: '国补助手', tabs: [
+      { label: '创建自营商品', src: 'activity-selfitem.html' },
+      { label: '修改国补标签', src: 'activity-subsidy.html?tab=label' },
+      { label: '快手国补', src: 'activity-subsidy.html?platform=kuaishou' }
+    ]},
+    product: { crumb: '产品运营', badge: '产品', name: '产品运营', tabs: [
+      { label: '详情页设置', src: '../package/size-params.html' },
+      { label: '商品换壳', src: 'product-shell.html' },
+      { label: '拼款配置', src: 'product-combo.html' },
+      { label: '链接素材替换', src: 'link-optimize.html' },
+      { label: '图片加工', src: 'image-process.html' }
+    ]}
+  };
+
+  var params = new URLSearchParams(location.search);
+  var mod = MODULES[params.get('module')] ? params.get('module') : 'notice';
+  var cfg = MODULES[mod];
+
+  document.getElementById('hubBadge').textContent = cfg.badge;
+  document.getElementById('hubName').textContent = cfg.name;
+  document.title = cfg.name;
+
+  var tabsWrap = document.getElementById('hubTabs');
+  var body = document.getElementById('hubBody');
+  var frame = document.createElement('iframe');
+  frame.className = 'hub-frame';
+  frame.title = cfg.name;
+  body.appendChild(frame);
+
+  function loadSrc(src) {
+    frame.src = src + (src.indexOf('?') > -1 ? '&' : '?') + 'hub=' + Date.now();
+  }
+
+  var tabBtns = [];
+  cfg.tabs.forEach(function (t, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hub-tab' + (i === 0 ? ' active' : '');
+    b.setAttribute('role', 'tab');
+    b.innerHTML = '<span class="dot"></span>' + t.label;
+    b.addEventListener('click', function () {
+      tabBtns.forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      loadSrc(t.src);
+    });
+    tabsWrap.appendChild(b);
+    tabBtns.push(b);
+  });
+
+  if (cfg.tabs.length) { loadSrc(cfg.tabs[0].src); }
+  else { body.innerHTML = '<div class="hub-empty">该模块暂无可进入的功能菜单</div>'; }
+
+  // 本模块入口面包屑
+  if (window.parent) {
+    window.parent.postMessage({ type: 'breadcrumb', text: cfg.crumb + ' <span>/</span> ' + cfg.name }, '*');
+  }
+
+  // 转发内嵌子页面消息给外层壳，保证页签切换、面包屑、新页签等在嵌套场景仍生效
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || !d.type) return;
+    if (d.type === 'breadcrumb' || d.type === 'openTab' || d.type === 'closeTab' || d.type === 'navigate') {
+      window.top.postMessage(d, '*');
+    }
+  });
+</script>
+</body>
+</html>
